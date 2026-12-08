@@ -1,0 +1,238 @@
+// WynStore API - Cloudflare Worker + D1
+// Static files (public/) dihidang oleh Cloudflare; Worker ni handle /api/* sahaja.
+
+const PRICE_PER_10 = 0.39;
+const STATUSES = ["Menunggu", "Diproses", "Siap", "Ditolak"];
+const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false };
+const enc = new TextEncoder();
+
+let inited = false;
+async function init(db) {
+  if (inited) return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, discount REAL NOT NULL, expires TEXT NOT NULL DEFAULT '')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, username TEXT, real_name TEXT, phone TEXT, robux INTEGER, total REAL, promo TEXT, status TEXT, receipt TEXT, ts INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER, text TEXT, ts INTEGER)"),
+    db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
+    db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('config',?)").bind(JSON.stringify(DEFAULT_CFG)),
+  ]);
+  inited = true;
+}
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const fail = (error, status = 400) => json({ error }, status);
+
+// Waktu Malaysia (UTC+8)
+function myt() {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const g = (t) => p.find((x) => x.type === t).value;
+  return { date: `${g("year")}-${g("month")}-${g("day")}`, min: +g("hour") * 60 + +g("minute") };
+}
+const toMin = (s) => { const [a, b] = String(s).split(":"); return +a * 60 + +b; };
+const validTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+async function getCfg(db) {
+  const r = await db.prepare("SELECT v FROM kv WHERE k='config'").first();
+  let c = {}; try { c = JSON.parse(r.v); } catch {}
+  return { ...DEFAULT_CFG, ...c };
+}
+const getStock = async (db) => +(await db.prepare("SELECT v FROM kv WHERE k='stock'").first()).v || 0;
+function isOpen(cfg) {
+  if (cfg.closed) return false;
+  const m = myt().min;
+  return m >= toMin(cfg.open) && m < toMin(cfg.close);
+}
+const price = (n) => Math.round((n / 10) * PRICE_PER_10 * 100) / 100;
+
+async function checkPromo(db, code) {
+  code = String(code || "").trim().toUpperCase().slice(0, 40);
+  if (!code) return { error: "Masukkan kod promo" };
+  const p = await db.prepare("SELECT * FROM promos WHERE code=?").bind(code).first();
+  if (!p) return { error: "Kod tidak sah" };
+  if (p.expires && myt().date > p.expires) return { error: "Kod sudah tamat" };
+  return { code, discount: p.discount };
+}
+
+// ---------- Auth admin ----------
+async function hmac(secret, msg) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, enc.encode(msg));
+  return [...new Uint8Array(s)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+async function makeToken(env) {
+  const exp = Date.now() + 30 * 864e5;
+  return exp + "." + (await hmac(env.ADMIN_PASSWORD, "admin:" + exp));
+}
+async function isAdmin(req, env) {
+  if (!env.ADMIN_PASSWORD) return false;
+  const t = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
+  const [exp, sig] = t.split(".");
+  if (!exp || !sig || +exp < Date.now()) return false;
+  return same(sig, await hmac(env.ADMIN_PASSWORD, "admin:" + exp));
+}
+
+const clean = (s, n) => String(s ?? "").trim().slice(0, n);
+async function body(req) { try { return await req.json(); } catch { return {}; } }
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/\/+$/, "");
+    const m = req.method;
+    if (!path.startsWith("/api/")) return fail("Tak jumpa", 404);
+    const db = env.DB;
+    if (!db) return fail("Database D1 belum disambung (binding DB).", 500);
+    try {
+      await init(db);
+
+      // ===== Public =====
+      if (path === "/api/state" && m === "GET") {
+        const cfg = await getCfg(db);
+        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, stock: await getStock(db) });
+      }
+
+      if (path === "/api/promo" && m === "POST") {
+        const r = await checkPromo(db, (await body(req)).code);
+        return r.error ? fail(r.error) : json(r);
+      }
+
+      if (path === "/api/order" && m === "POST") {
+        const b = await body(req);
+        const username = clean(b.username, 40), realName = clean(b.realName, 80), phone = clean(b.phone, 20);
+        const robux = Math.floor(+b.robux);
+        const receipt = String(b.receipt || "");
+        if (!username || !realName || !phone) return fail("Sila lengkapkan maklumat.");
+        if (!(robux >= 10 && robux % 10 === 0 && robux <= 1000000)) return fail("Minimum 10, gandaan 10 sahaja.");
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 700000) return fail("Resit tidak sah / terlalu besar.");
+        const cfg = await getCfg(db);
+        if (!isOpen(cfg)) return fail("Maaf, kedai sedang tutup.");
+
+        let code = "", disc = 0;
+        if (b.promo) {
+          const p = await checkPromo(db, b.promo);
+          if (p.error) return fail(p.error);
+          code = p.code; disc = p.discount;
+        }
+        const total = Math.round(price(robux) * (1 - disc / 100) * 100) / 100;
+
+        // tolak stok secara atomik
+        const upd = await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) - ?1 AS TEXT) WHERE k='stock' AND CAST(v AS INTEGER) >= ?1").bind(robux).run();
+        if (!upd.meta.changes) return fail("Stok tidak cukup.");
+        const id = "o" + Date.now().toString(36) + crypto.randomUUID().slice(0, 6);
+        try {
+          await db.prepare("INSERT INTO orders (id,username,real_name,phone,robux,total,promo,status,receipt,ts) VALUES (?,?,?,?,?,?,?,?,?,?)")
+            .bind(id, username, realName, phone, robux, total, code, "Menunggu", receipt, Date.now()).run();
+        } catch (e) {
+          await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(robux).run();
+          throw e;
+        }
+        return json({ id, total });
+      }
+
+      let mm;
+      if ((mm = path.match(/^\/api\/order\/([\w-]+)$/)) && m === "GET") {
+        const o = await db.prepare("SELECT status, robux FROM orders WHERE id=?").bind(mm[1]).first();
+        return o ? json(o) : fail("Order tak jumpa", 404);
+      }
+
+      if (path === "/api/reviews" && m === "GET") {
+        const r = await db.prepare("SELECT stars, text, ts FROM reviews ORDER BY ts DESC LIMIT 20").all();
+        return json(r.results);
+      }
+      if (path === "/api/reviews" && m === "POST") {
+        const b = await body(req);
+        const text = clean(b.text, 300);
+        const stars = Math.min(5, Math.max(1, Math.floor(+b.stars) || 5));
+        if (!text) return fail("Tulis review dahulu.");
+        await db.prepare("INSERT INTO reviews (stars,text,ts) VALUES (?,?,?)").bind(stars, text, Date.now()).run();
+        return json({ ok: true });
+      }
+
+      // ===== Admin =====
+      if (path === "/api/admin/login" && m === "POST") {
+        if (!env.ADMIN_PASSWORD) return fail("ADMIN_PASSWORD belum diset di Cloudflare.", 503);
+        const pw = String((await body(req)).password || "");
+        const ok = same(await hmac(env.ADMIN_PASSWORD, "login"), await hmac(pw, "login")) && pw.length > 0;
+        if (!ok) return fail("Password salah.", 401);
+        return json({ token: await makeToken(env) });
+      }
+
+      if (path.startsWith("/api/admin/")) {
+        if (!(await isAdmin(req, env))) return fail("Tidak dibenarkan", 401);
+
+        if (path === "/api/admin/data" && m === "GET") {
+          const [cfg, stock, promos, orders, reviews] = await Promise.all([
+            getCfg(db), getStock(db),
+            db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
+            db.prepare("SELECT id, username, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
+            db.prepare("SELECT id, stars, text, ts FROM reviews ORDER BY ts DESC LIMIT 50").all(),
+          ]);
+          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results });
+        }
+
+        if (path === "/api/admin/stock" && m === "POST") {
+          const n = Math.floor(+(await body(req)).left);
+          if (!(n >= 0)) return fail("Nombor tak sah");
+          await db.prepare("UPDATE kv SET v=? WHERE k='stock'").bind(String(n)).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/config" && m === "POST") {
+          const b = await body(req);
+          const cfg = {
+            open: validTime(b.open) ? b.open : DEFAULT_CFG.open,
+            close: validTime(b.close) ? b.close : DEFAULT_CFG.close,
+            closed: !!b.closed,
+          };
+          await db.prepare("UPDATE kv SET v=? WHERE k='config'").bind(JSON.stringify(cfg)).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/promo" && m === "POST") {
+          const b = await body(req);
+          const code = clean(b.code, 40).toUpperCase(), d = +b.discount;
+          const exp = /^\d{4}-\d{2}-\d{2}$/.test(b.expires || "") ? b.expires : "";
+          if (!code || !(d > 0 && d <= 100)) return fail("Kod / diskaun tak sah");
+          await db.prepare("INSERT OR REPLACE INTO promos (code,discount,expires) VALUES (?,?,?)").bind(code, d, exp).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/promo\/(.+)$/)) && m === "DELETE") {
+          await db.prepare("DELETE FROM promos WHERE code=?").bind(decodeURIComponent(mm[1])).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/review\/(\d+)$/)) && m === "DELETE") {
+          await db.prepare("DELETE FROM reviews WHERE id=?").bind(+mm[1]).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/order\/([\w-]+)\/status$/)) && m === "POST") {
+          const s = (await body(req)).status;
+          if (!STATUSES.includes(s)) return fail("Status tak sah");
+          await db.prepare("UPDATE orders SET status=? WHERE id=?").bind(s, mm[1]).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/receipt\/([\w-]+)$/)) && m === "GET") {
+          const o = await db.prepare("SELECT receipt FROM orders WHERE id=?").bind(mm[1]).first();
+          if (!o) return fail("Tak jumpa", 404);
+          const [head, b64] = o.receipt.split(",");
+          const bin = atob(b64), bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new Response(bytes, { headers: { "content-type": head.slice(5, head.indexOf(";")), "cache-control": "private, max-age=3600" } });
+        }
+      }
+
+      return fail("Tak jumpa", 404);
+    } catch (e) {
+      return fail("Ralat server: " + (e && e.message ? e.message : e), 500);
+    }
+  },
+};
