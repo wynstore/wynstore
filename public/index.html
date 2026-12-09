@@ -107,5 +107,44 @@ async function loadReviews(){loadRating();try{const L=await api("reviews"),l=$("
 every(loadReviews,20000);
 }
 function shrink(f){return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,700/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(f)})}
-function track(id){const box=$("#stt");
- const msg={Menunggu:"Order anda akan diproses tak lama lagi.",Diproses:"Order proses mengambil masa 1
+function track(id){const box=$("#stt");if(!box)return;
+ const msg={Menunggu:"Order anda akan diproses tak lama lagi.",Diproses:"Order sedang diproses, ambil masa 1–10 minit.",Siap:"Order siap! Terima kasih kerana beli 🎀",Ditolak:"Order ditolak. Sila WhatsApp admin untuk bantuan."};
+ every(async()=>{try{const o=await api("order/"+id);box.innerHTML=`<div class="c"><h2>🎀 Status order</h2><span class="b">${esc(o.status)}</span> <span class="m">${o.robux} Robux</span><div class="m" style="margin-top:6px">${esc(msg[o.status]||"")}</div></div>`}
+  catch(e){if(e.status===404){box.innerHTML="";try{localStorage.removeItem("wyn_o")}catch(x){}}}},8000)}
+
+/* ---------- ADMIN ---------- */
+let D,sig="";
+function login(){app.innerHTML=`<h1>Admin</h1><div class="c"><h2>🎀 Login</h2><input id="pw" type="password" placeholder="Password"><div class="e" id="le"></div><button id="lg" style="width:100%">Masuk</button></div>`;
+ $("#lg").onclick=async()=>{try{const r=await api("admin/login","POST",{password:$("#pw").value});localStorage.setItem(TK,r.token);admin()}catch(e){$("#le").textContent=e.message}}}
+function admin(){stopAll();if(!tok())return login();every(adm,15000)}
+async function adm(){
+ try{D=await api("admin/data")}catch(e){if(e.status===401){try{localStorage.removeItem(TK)}catch(x){}stopAll();login()}return}
+ if(!$("#ords"))return draw();
+ const s=D.orders.map(o=>o.id+o.status).join();if(s!==sig){sig=s;ords()}}
+async function act(p,m,d){try{await api(p,m,d);D=await api("admin/data");draw()}catch(e){alert(e.message)}}
+function draw(){const c=D.config;sig=D.orders.map(o=>o.id+o.status).join();
+ app.innerHTML=`<h1>Admin</h1><div class="r"><button class="g" id="lo">Log keluar</button></div>
+<div class="c"><h2>🎀 Stok Robux</h2><div class="r"><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks">Simpan</button></div></div>
+<div class="c"><h2>🎀 Waktu operasi</h2><div class="r"><input id="o1" type="time" value="${esc(c.open)}"><input id="o2" type="time" value="${esc(c.close)}"></div><label class="r" style="margin:6px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs">Simpan</button></div>
+<div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}</span><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
+<div class="c"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class="row r"><span><b style="color:var(--pk)">${stars(r.stars)}</b> ${esc(r.text)}</span><button class="g" data-rd="${r.id}">Padam</button></div>`).join("")||'<div class="m">Tiada review.</div>'}</div>
+<div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>`;
+ $("#lo").onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}stopAll();login()};
+ $("#sks").onclick=()=>act("admin/stock","POST",{left:+$("#sk").value});
+ $("#cs").onclick=()=>act("admin/config","POST",{open:$("#o1").value,close:$("#o2").value,closed:$("#cl").checked});
+ $("#pad").onclick=()=>act("admin/promo","POST",{code:$("#pn").value,discount:+$("#pd").value,expires:$("#pe").value});
+ document.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>confirm("Padam kod "+b.dataset.pd+"?")&&act("admin/promo/"+encodeURIComponent(b.dataset.pd),"DELETE"));
+ document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>confirm("Padam review ni?")&&act("admin/review/"+b.dataset.rd,"DELETE"));
+ ords()}
+function ords(){const S=["Menunggu","Diproses","Siap","Ditolak"];
+ $("#ords").innerHTML=D.orders.map(o=>`<div class="row"><b>${esc(o.username)} (${esc(o.display||"-")}) • ${o.robux} R • ${rm(o.total)}</b>
+<div class="m">${esc(o.realName)} • ${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}${o.promo?" • "+esc(o.promo):""}</div>
+<details data-r="${o.id}"><summary class="m">Lihat resit</summary><div></div></details>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.map(s=>`<button class="${o.status===s?"":"g"}" data-o="${o.id}" data-s="${s}">${s}</button>`).join("")}<button class="g" data-od="${o.id}">🗑 Padam</button></div></div>`).join("")||'<div class="m">Tiada order.</div>';
+ document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>act("admin/order/"+b.dataset.o+"/status","POST",{status:b.dataset.s}));
+ document.querySelectorAll("[data-od]").forEach(b=>b.onclick=()=>confirm("Padam order ni? Stok dipulangkan kecuali status Siap.")&&act("admin/order/"+b.dataset.od,"DELETE"));
+ document.querySelectorAll("details[data-r]").forEach(d=>d.ontoggle=async()=>{if(!d.open||d.dataset.l)return;d.dataset.l=1;
+  try{const r=await fetch("/api/admin/receipt/"+d.dataset.r,{headers:{authorization:"Bearer "+tok()}});d.querySelector("div").innerHTML=`<img src="${URL.createObjectURL(await r.blob())}" alt="resit">`}catch(e){d.querySelector("div").textContent="Gagal load resit"}})}
+
+route();
+</script></body></html>
