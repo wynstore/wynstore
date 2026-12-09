@@ -80,8 +80,28 @@ async function isAdmin(req, env) {
 const clean = (s, n) => String(s ?? "").trim().slice(0, n);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
+// ---------- Notification Telegram ----------
+async function notifyTelegram(env, o) {
+  if (!env.BOT_TOKEN || !env.CHAT_ID) return;
+  try {
+    const text =
+      `🛒 Order baru WynStore\n` +
+      `Nama: ${o.realName}\n` +
+      `Roblox: ${o.username}\n` +
+      `Phone: ${o.phone}\n` +
+      `Robux: ${o.robux}\n` +
+      `Jumlah: RM ${o.total.toFixed(2)}` +
+      (o.code ? `\nPromo: ${o.code}` : "");
+    await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.CHAT_ID, text }),
+    });
+  } catch (e) {}
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "");
     const m = req.method;
@@ -131,15 +151,11 @@ export default {
         } catch (e) {
           await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(robux).run();
           throw e;
-        }if (env.NTFY_TOPIC) {
-  try {
-    await fetch("https://ntfy.sh/" + env.NTFY_TOPIC, {
-      method: "POST",
-      headers: { Title: "Order baru WynStore", Priority: "high", Tags: "bell" },
-      body: robux + " Robux - RM " + total.toFixed(2),
-    });
-  } catch (e) {}
-}
+        }
+
+        // Hantar notification ke Telegram
+        await notifyTelegram(env, { realName, username, phone, robux, total, code });
+
         return json({ id, total });
       }
 
@@ -147,10 +163,12 @@ export default {
       if ((mm = path.match(/^\/api\/order\/([\w-]+)$/)) && m === "GET") {
         const o = await db.prepare("SELECT status, robux FROM orders WHERE id=?").bind(mm[1]).first();
         return o ? json(o) : fail("Order tak jumpa", 404);
-      }if (path === "/api/rating" && m === "GET") {
-  const r = await db.prepare("SELECT COUNT(*) AS n, AVG(stars) AS a FROM reviews").first();
-  return json({ count: r.n || 0, avg: r.a ? Math.round(r.a * 10) / 10 : 0 });
-}
+      }
+
+      if (path === "/api/rating" && m === "GET") {
+        const r = await db.prepare("SELECT COUNT(*) AS n, AVG(stars) AS a FROM reviews").first();
+        return json({ count: r.n || 0, avg: r.a ? Math.round(r.a * 10) / 10 : 0 });
+      }
 
       if (path === "/api/reviews" && m === "GET") {
         const r = await db.prepare("SELECT stars, text, ts FROM reviews ORDER BY ts DESC LIMIT 20").all();
