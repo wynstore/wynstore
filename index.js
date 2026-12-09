@@ -249,6 +249,17 @@ export default {
           return json({ ok: true });
         }
 
+        // Padam order + pulangkan stok (kecuali status Siap)
+        if ((mm = path.match(/^\/api\/admin\/order\/([\w-]+)$/)) && m === "DELETE") {
+          const o = await db.prepare("SELECT robux, status FROM orders WHERE id=?").bind(mm[1]).first();
+          if (!o) return fail("Order tak jumpa", 404);
+          const del = await db.prepare("DELETE FROM orders WHERE id=?").bind(mm[1]).run();
+          if (del.meta.changes && o.status !== "Siap") {
+            await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(o.robux).run();
+          }
+          return json({ ok: true });
+        }
+
         if ((mm = path.match(/^\/api\/admin\/receipt\/([\w-]+)$/)) && m === "GET") {
           const o = await db.prepare("SELECT receipt FROM orders WHERE id=?").bind(mm[1]).first();
           if (!o) return fail("Tak jumpa", 404);
