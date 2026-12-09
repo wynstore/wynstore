@@ -39,7 +39,7 @@ async function api(p,method,data){
  if(!r.ok)throw Object.assign(new Error(j.error||"Ralat"),{status:r.status});
  return j}
 
-let st={open:false,openTime:"11:00",closeTime:"23:00",stock:0},timers=[];
+let st={open:false,openTime:"11 Pagi",closeTime:"11 Malam",stock:0},timers=[];
 const every=(f,ms)=>{f();timers.push(setInterval(f,ms))};
 const stopAll=()=>{timers.forEach(clearInterval);timers=[]};
 
@@ -53,11 +53,11 @@ function route(){stopAll();isAdmin()?admin():shop()}
 function shop(){
 app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)"><h1>WynStore</h1><p style="text-align:center;margin:0" class="m">Yobux • Fast Process • Trusted Seller • Safe &amp; Legal</p>
 <div class="c r"><span class="b" id="openb"></span><span class="m">Stok: <b id="stk">${st.stock}</b> Robux</span></div>
-<div class="c"><h2>🎀 Pilih jumlah Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="10" value="100"><button id="pl">+</button></div>
+<div class="c"><h2>🎀 Pilih jumlah Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="10" value="10"><button id="pl">+</button></div>
 <div class="m">Minimum 10, gandaan 10 (RM 0.39 / 10 Robux)</div><div class="e" id="ae"></div>
 <h2 style="margin-top:12px">🎀 Kod promo</h2><div class="r"><input id="pc" placeholder="Kod promo"><button id="pa">APPLY</button></div><div id="pm" class="m"></div>
 <div class="tot" id="tot"></div></div>
-<div class="c"><h2>🎀 Maklumat customer</h2><input id="un" placeholder="Username Roblox"><input id="rn" placeholder="Nama sebenar pembayaran"><div class="m">Isi nama sebenar seperti di pembayaran supaya admin tidak tersalah order.</div><input id="ph" type="tel" placeholder="Nombor telefon"></div>
+<div class="c"><h2>🎀 Maklumat customer</h2><input id="un" placeholder="Username Roblox"><input id="robloxDisplay" placeholder="Display name Roblox" /><input id="rn" placeholder="Nama sebenar pembayaran"><div class="m">Isi nama sebenar seperti di pembayaran supaya admin tidak tersalah order.</div><input id="ph" type="tel" placeholder="Nombor telefon"></div>
 <div class="c" style="text-align:center"><h2>🎀 QR Payment</h2><img src="/qr.jpg" alt="QR DuitNow"></div>
 <div class="c"><h2>🎀 Resit bayaran</h2><input id="rc" type="file" accept="image/*"><div class="m">Wajib upload resit untuk elak penipuan.</div></div>
 <div class="c"><h2>🎀 Warning</h2><div class="m">Baca sebelum membuat sebarang pembayaran ❗️<br>• Jika beli lebih dari 500R, sila check limit Robux anda dahulu.Kami tidak akan dapat memproses jika akaun anda dalam keadaan limit.<br>• Acc select / kids dilarang beli kecuali ada parental.<br>• Pastikan sudah verifikasi wajah dan verified umur.<br>• Jika tidak baca, order dikira <b>BURN</b> 🔥</div>
