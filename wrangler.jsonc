@@ -1,5 +1,9 @@
 {
   "name": "wynstore",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01"
+}
+  "name": "wynstore",
   "main": "src/index.js",
   "compatibility_date": "2025-01-01",
   "assets": {
