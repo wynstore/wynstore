@@ -131,7 +131,15 @@ export default {
         } catch (e) {
           await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(robux).run();
           throw e;
-        }
+        }if (env.NTFY_TOPIC) {
+  try {
+    await fetch("https://ntfy.sh/" + env.NTFY_TOPIC, {
+      method: "POST",
+      headers: { Title: "Order baru WynStore", Priority: "high", Tags: "bell" },
+      body: robux + " Robux - RM " + total.toFixed(2),
+    });
+  } catch (e) {}
+}
         return json({ id, total });
       }
 
