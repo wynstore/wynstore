@@ -139,8 +139,7 @@ export default {
       if ((mm = path.match(/^\/api\/order\/([\w-]+)$/)) && m === "GET") {
         const o = await db.prepare("SELECT status, robux FROM orders WHERE id=?").bind(mm[1]).first();
         return o ? json(o) : fail("Order tak jumpa", 404);
-      }
-      if (path === "/api/rating" && m === "GET") {
+      }if (path === "/api/rating" && m === "GET") {
   const r = await db.prepare("SELECT COUNT(*) AS n, AVG(stars) AS a FROM reviews").first();
   return json({ count: r.n || 0, avg: r.a ? Math.round(r.a * 10) / 10 : 0 });
 }
