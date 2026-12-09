@@ -79,15 +79,15 @@ $("#pa").onclick=async()=>{const k=$("#pc").value.trim().toUpperCase(),m=$("#pm"
  catch(e){disc=0;code="";m.className="e";m.textContent=e.message}total()};
 total();
 $("#go").onclick=async()=>{const er=$("#er");er.textContent="";const n=tt(),f=$("#rc").files[0];
- const un=$("#un").value.trim(),rn=$("#rn").value.trim(),ph=$("#ph").value.trim();
+ const un=$("#un").value.trim(),rd=$("#robloxDisplay").value.trim(),rn=$("#rn").value.trim(),ph=$("#ph").value.trim();
  if(!st.open)return er.textContent="Maaf, kedai sedang tutup.";
- if(!n||!un||!rn||!ph)return er.textContent="Sila lengkapkan jumlah & maklumat.";
+ if(!n||!un||!rd||!rn||!ph)return er.textContent="Sila lengkapkan jumlah & maklumat.";
  if(n>st.stock)return er.textContent="Stok tidak cukup.";
  if(!f)return er.textContent="Sila upload resit bayaran.";
  if(!$("#wk").checked)return er.textContent="Sila tick warning dahulu.";
  $("#go").disabled=true;
  try{const receipt=await shrink(f);
-  const r=await api("order","POST",{username:un,realName:rn,phone:ph,robux:n,promo:code,receipt});
+  const r=await api("order","POST",{username:un,robloxDisplay:rd,realName:rn,phone:ph,robux:n,promo:code,receipt});
   try{localStorage.setItem("wyn_o",r.id)}catch(e){}track(r.id);loadState();scrollTo(0,$("#stt").offsetTop)
  }catch(x){er.textContent=x.status?x.message:"Gagal hantar order. Cuba lagi.";$("#go").disabled=false}};
 const last=(()=>{try{return localStorage.getItem("wyn_o")}catch(e){return null}})();if(last)track(last);
@@ -142,7 +142,8 @@ async function load(){
  if(!firstLoad)d.orders.filter(o=>!seen.has(o.id)).forEach(o=>{beep();try{new Notification("Order baru: "+o.robux+" Robux",{body:o.username+" • "+rm(o.total)})}catch(e){}});
  d.orders.forEach(o=>seen.add(o.id));firstLoad=false;
  if(s("orders",d.orders)){
-  $("#ol").innerHTML=d.orders.map(o=>`<div class="row"><b>${esc(o.username)}</b> • ${o.robux} R • ${rm(o.total)}${o.promo?" ("+esc(o.promo)+")":""}<br><span class="m">${esc(o.realName)} • ${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY")}</span><br><details data-id="${esc(o.id)}"><summary class="m">Lihat resit</summary><img alt=""></details>
+   if(s("orders",d.orders)){
+  $("#ol").innerHTML=d.orders.map(o=>`<div class="row"><b>${esc(o.username)}</b> (${esc(o.robloxDisplay||"-")}) • ${o.robux} R • ${rm(o.total)}${o.promo?" ("+esc(o.promo)+")":""}<br><span class="m">${esc(o.realName)} • ${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY")}</span><br><details data-id="${esc(o.id)}"><summary class="m">Lihat resit</summary><img alt=""></details>
   <div class="r" style="flex-wrap:wrap">${["Menunggu","Diproses","Siap","Ditolak"].map(t=>`<button class="${o.status===t?"":"g"}" data-o="${esc(o.id)}" data-t="${t}">${t}</button>`).join("")}</div></div>`).join("")||"Tiada order.";
   document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>act("admin/order/"+b.dataset.o+"/status","POST",{status:b.dataset.t}));
   document.querySelectorAll("details[data-id]").forEach(el=>el.addEventListener("toggle",async()=>{
