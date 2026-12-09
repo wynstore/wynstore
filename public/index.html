@@ -67,7 +67,7 @@ app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:15
 <div class="c"><h2>🎀 Polisi pulangan</h2><div class="m">• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div></div>
 <div class="c"><h2>🎀 Cara order</h2><div class="m">1.Pilih amount 2.Masukkan username 3.Masukkan nama sebenar seperti pembayaran 4.Bayar dan checkout</div></div>
 <div class="c"><h2>🎀 Waktu operasi</h2><div>Buka–Tutup: <b id="hrs">${st.openTime} – ${st.closeTime}</b></div><div class="m" style="margin-top:6px">Pertanyaan? WhatsApp Wyn: <a href="https://wa.me/601126270494">01126270494</a></div></div>
-<div class="c"><h2>🎀 Rating &amp; review</h2><div class="r"><input id="rt" type="number" min="1" max="5" value="5"><span class="m">bintang (1-5)</span></div><textarea id="rv" rows="2" placeholder="Tulis review"></textarea><button id="rs">Hantar review</button><div id="rl"></div></div>
+<div class="c"><h2>🎀 Rating &amp; review</h2><div class="r"><input id="rt" type="number" min="1" max="5" value="5"><span class="m">bintang (1-5)</span></div><textarea id="rv" rows="2" placeholder="Tulis review"></textarea><button id="rs">Hantar review</button><div id="rsum" class="m"></div><div id="rl"></div></div>
 <p class="m" style="text-align:center">Terima kasih kerana menyokong WynStore! 🎀</p>`;
 live();every(loadState,10000);
 const A=$("#amt"),tt=()=>{const n=+A.value;const ok=n>=10&&n%10===0;$("#ae").textContent=ok?"":"Minimum 10, gandaan 10 sahaja";return ok?n:0};
@@ -93,7 +93,8 @@ $("#go").onclick=async()=>{const er=$("#er");er.textContent="";const n=tt(),f=$(
 const last=(()=>{try{return localStorage.getItem("wyn_o")}catch(e){return null}})();if(last)track(last);
 $("#rs").onclick=async()=>{const v=$("#rv").value.trim();if(!v)return;
  try{await api("reviews","POST",{stars:+$("#rt").value||5,text:v});$("#rv").value="";loadReviews()}catch(e){}};
-async function loadReviews(){try{const L=await api("reviews"),l=$("#rl");if(!l)return;l.innerHTML=L.map(r=>`<div class="row"><b style="color:var(--pk)">${stars(r.stars)}</b><br>${esc(r.text)}</div>`).join("")}catch(e){}}
+async function loadRating(){try{const r=await api("rating"),z=$("#rsum");if(z)z.textContent=r.count?("⭐ "+r.avg+" / 5 • "+r.count+" review"):"Belum ada review"}catch(x){}}
+async function loadReviews(){loadRating();try{const L=await api("reviews"),l=$("#rl");if(!l)return;l.innerHTML=L.map(r=>`<div class="row"><b style="color:var(--pk)">${stars(r.stars)}</b><br>${esc(r.text)}</div>`).join("")}catch(e){}}
 every(loadReviews,20000);
 }
 function shrink(f){return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,700/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(f)})}
