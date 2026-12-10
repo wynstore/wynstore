@@ -29,6 +29,7 @@ button.g{background:var(--pk2);color:var(--ink)}button:disabled{opacity:.5}
 .tot{font-size:1.4rem;font-weight:700;color:var(--pk)}.m{font-size:.85rem;opacity:.8}.e{color:#d33;font-size:.9rem}
 img{max-width:100%;border-radius:12px}.row{border-top:1px dashed var(--ln);padding:8px 0}
 a{color:var(--pk)}
+details.q{border-top:1px dashed var(--ln);padding:8px 0}details.q:first-of-type{border-top:0}details.q summary{cursor:pointer;font-weight:600;list-style-position:inside}details.q .m{margin-top:6px;padding-left:4px}
 input.tm{display:block;width:100%;max-width:100%;min-width:0;height:38px;padding:4px 8px;font-size:.95rem;text-align:center;-webkit-appearance:none;appearance:none}
  </style>
 </head><body><main id="app"></main>
@@ -55,7 +56,7 @@ let st={open:false,openTime:"",closeTime:"",stock:0},timers=[];
 const every=(f,ms)=>{f();timers.push(setInterval(f,ms))};
 const stopAll=()=>{timers.forEach(clearInterval);timers=[]};
 
-function live(){const o=$("#openb");if(o)o.textContent=st.open?"🎀 Kedai BUKA":"🌙 Kedai TUTUP";const s=$("#stk");if(s)s.textContent=st.stock;const t=$("#hrs");if(t&&st.openTime)t.textContent=fmt(st.openTime)+" - "+fmt(st.closeTime)}
+function live(){const o=$("#openb");if(o)o.textContent=st.open?"Store : Open":"Store : Closed";const s=$("#stk");if(s)s.textContent=st.stock;const t=$("#hrs");if(t&&st.openTime)t.textContent=fmt(st.openTime)+" - "+fmt(st.closeTime)}
 async function loadState(){try{st=await api("state");live()}catch(e){}}
 
 addEventListener("hashchange",route);
@@ -63,23 +64,29 @@ function route(){stopAll();isAdmin()?admin():shop()}
 
 /* ---------- CUSTOMER ---------- */
 function shop(){
-app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)"><h1>WynStore</h1><p style="text-align:center;margin:0" class="m">Yobux • Fast Process • Trusted Seller • Safe &amp; Legal</p>
-<div class="c"><div class="r"><span class="b" id="openb"></span><span class="m">Stok: <b id="stk">${st.stock}</b> Robux</span></div><div style="margin-top:8px">Buka - Tutup = <b id="hrs">${st.openTime?fmt(st.openTime)+" - "+fmt(st.closeTime):"..."}</b></div><div class="m" style="margin-top:4px">Sebarang pertanyaan : Wyn <a href="https://wa.me/601126270494">01126270494</a></div></div>
-<div class="c"><h2>🎀 Pilih jumlah Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="1" inputmode="numeric" value="10"><button id="pl">+</button></div>
-<div class="m">1 Robux - RM 0.039<br>Min beli 10 robux<br>( Boleh custom ) Contoh : 11 , 125 , 189 , 1001</div><div class="e" id="ae"></div>
-<h2 style="margin-top:12px">🎀 Kod promo</h2><div class="r"><input id="pc" placeholder="Kod promo"><button id="pa">APPLY</button></div><div id="pm" class="m"></div>
+app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)"><h1>WynStore</h1><p style="text-align:center;margin:0" class="m"><b style="font-size:1.05rem">🎀TOPUP ROBUX🎀</b><br>Pembayaran Ringgit Sahaja<br><br>Topup robux via <b>USERNAME</b> sahaja. Pembayaran melalui QR DUITNOW atau QR TOUCH N GO dan segala jenis pembayaran yang support DUITNOW🩷</p>
+<div class="c"><div class="r"><span class="b" id="openb"></span><span class="m">Stock: <b id="stk">${st.stock}</b> Robux</span></div><div style="margin-top:8px">Open - Close : <b id="hrs">${st.openTime?fmt(st.openTime)+" - "+fmt(st.closeTime):"..."}</b></div><div class="m" style="margin-top:4px">Sebarang pertanyaan : Wyn <a href="https://wa.me/601126270494">01126270494</a></div></div>
+<div class="c"><h2>🎀 Amount Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="1" inputmode="numeric" value="10"><button id="pl">+</button></div>
+<div class="m">1 Robux - RM 0.039 / Min 10 robux<br>( Boleh custom ) Contoh : 11 , 125 , 189 , 1001</div><div class="e" id="ae"></div>
+<h2 style="margin-top:12px">🎀 Code Promo</h2><div class="r"><input id="pc" placeholder="Code Promo"><button id="pa">APPLY</button></div><div id="pm" class="m"></div>
 <div class="tot" id="tot"></div></div>
-<div class="c"><h2>🎀 Maklumat customer</h2><input id="un" placeholder="Username Roblox"><input id="robloxDisplay" placeholder="Display name Roblox" /><input id="rn" placeholder="Nama sebenar pembayaran"><div class="m">Isi nama sebenar seperti di pembayaran supaya admin tidak tersalah order.</div><input id="ph" type="tel" placeholder="Nombor telefon"></div>
-<div class="c"><h2>🎀 QR Payment</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center"><div><img src="/qr.jpg" alt="QR DuitNow" data-z="/qr.jpg" style="cursor:zoom-in"><div class="m">DuitNow</div></div><div><img src="/qr2.jpg" alt="QR Touch n Go" data-z="/qr2.jpg" style="cursor:zoom-in"><div class="m">Touch 'n Go</div></div></div><div class="m" style="text-align:center;margin-top:6px">Tekan gambar untuk besarkan</div></div>
-<div class="c"><h2>🎀 Resit bayaran</h2><input id="rc" type="file" accept="image/*"><div class="m">Wajib upload resit untuk elak penipuan.</div></div>
-<div class="c"><h2>🎀 Warning dan Policy Return</h2><div class="m">Baca sebelum membuat sebarang pembayaran ❗️<br>• Jika beli lebih dari 500R, sila check limit Robux anda dahulu.Kami tidak akan dapat memproses jika akaun anda dalam keadaan limit.<br>• Acc select / kids dilarang beli kecuali ada parental.<br>• Pastikan sudah verifikasi wajah dan verified umur.<br>• Jika tidak baca, order dikira <b>BURN</b> 🔥</div>
-<div class="m" style="margin-top:10px"><b>Policy Return ❗️</b><br>• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div>
+<div class="c"><h2>🎀 Customer Information</h2><input id="un" placeholder="Username @roblox" autocapitalize="off" autocomplete="off"><div id="av" class="m"></div><input id="ph" type="tel" placeholder="Number phone"></div>
+<div class="c"><h2>🎀 Payment</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center"><div><img src="/qr.jpg" alt="QR DuitNow" data-z="/qr.jpg" style="cursor:zoom-in"><div class="m">DuitNow</div></div><div><img src="/qr2.jpg" alt="QR Touch n Go" data-z="/qr2.jpg" style="cursor:zoom-in"><div class="m">Touch 'n Go</div></div></div><div class="m" style="text-align:center;margin-top:6px">Tekan gambar untuk besarkan</div></div>
+<div class="c"><h2>🎀 Receipt Payment</h2><input id="rc" type="file" accept="image/*"><div class="m">Wajib upload resit untuk elak penipuan.</div></div>
+<div class="c"><h2>🎀 Warning dan Policy Return</h2><div class="m">Sila baca sebelum membuat sebarang pembayaran 😊 Jika anda tidak membaca dan terus bayar itu tanda anda setuju dengan syarat kami.<br><br>• Sudah verfikasi wajah dan umur<br>• Semak transfer limit<br>• Acc select / kids harus ada parental control untuk terima robux anda.<br>• Jika anda beli lebih dari 500R, sila check limit Robux anda dahulu. Kami tidak akan dapat memproses jika akaun anda dalam keadaan limit.</div>
+<div class="m" style="margin-top:10px"><b>🎀 Policy Return</b><br>• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div>
 <label class="r" style="margin-top:8px"><input type="checkbox" id="wk" style="flex:0 0 22px;width:22px"><span>Saya sudah baca &amp; faham</span></label></div>
-<div class="e" id="er"></div><button id="go" style="width:100%;font-size:1.1rem">HANTAR ORDER</button>
+<div class="e" id="er"></div><button id="go" style="width:100%;font-size:1.1rem">Place Order</button>
 <div id="stt"></div>
 <div class="c" id="pfc" style="display:none"><h2>🎀 Bukti jualan</h2><div id="pf" style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px"></div><div class="m" style="text-align:center">← geser untuk lihat lagi →</div></div>
-<div class="c"><h2>🎀 Rating &amp; review</h2><div class="r"><input id="rt" type="number" min="1" max="5" value="5"><span class="m">bintang (1-5)</span></div><textarea id="rv" rows="2" placeholder="Tulis review"></textarea><input id="rp" type="file" accept="image/*"><div class="m">Gambar review (pilihan)</div><div class="e" id="re"></div><button id="rs">Hantar review</button><div id="rsum" class="m"></div><div id="rl"></div></div>
-<p class="m" style="text-align:center">Terima kasih kerana menyokong WynStore! 🎀</p>`;
+<div class="c"><h2>🎀 Rating &amp; review</h2><div class="r"><input id="rt" type="number" min="1" max="5" value="5"><span class="m">Stars ⭐️ (1-5)</span></div><textarea id="rv" rows="2" placeholder="Tulis review"></textarea><input id="rp" type="file" accept="image/*"><div class="m">Gambar review (pilihan)</div><div class="e" id="re"></div><button id="rs">Hantar review</button><div id="rsum" class="m"></div><div id="rl"></div></div>
+<div class="c"><h2>🎀 Quick Question</h2>
+<details class="q"><summary>Adakah anda perlukan kata laluan saya?</summary><div class="m">Kami tidak memerlukan kata laluan anda. Proses kami hanya untuk pembelian via username sahaja.</div></details>
+<details class="q"><summary>Kenapa Pengesahan 2 Langkah mesti dihidupkan?</summary><div class="m">Ia melindungi akaun anda, dan penjual memerlukannya untuk menghantar. Roblox juga mengehadkan jumlah Robux yang boleh diterima setiap hari dan bulan.</div></details>
+<details class="q"><summary>Akaun saya bawah 16 tahun. Boleh saya tambah nilai?</summary><div class="m">Boleh, tetapi sesetengah akaun bawah 16 tahun perlu Kawalan Ibu Bapa dipautkan kepada ibu bapa sebelum boleh menerima Robux.</div></details>
+<details class="q"><summary>Bagaimana jika Robux saya tidak sampai?</summary><div class="m">Screenshot robux transfer anda dan sila laporkan ke admin dalam masa 24jam, anda akan dibayar balik jika ia tidak dapat dihantar.</div></details>
+<details class="q"><summary>Bagaimana saya semak pesanan saya?</summary><div class="m">Masukkan nombor invois, nama pengguna Roblox atau nombor WhatsApp anda.</div></details></div>
+<p class="m" style="text-align:center">Terima kasih kerana menyokong dan percaya WynStore! 🎀</p>`;
 document.querySelectorAll("[data-z]").forEach(i=>i.onclick=()=>zoom(i.dataset.z));
 live();every(loadState,10000);
 const A=$("#amt"),tt=()=>{const n=+A.value;const ok=Number.isInteger(n)&&n>=10;$("#ae").textContent=ok?"":"Minimum 10 Robux (nombor bulat sahaja)";return ok?n:0};
@@ -90,16 +97,25 @@ $("#pa").onclick=async()=>{const k=$("#pc").value.trim().toUpperCase(),m=$("#pm"
  try{const r=await api("promo","POST",{code:k});disc=+r.discount;code=r.code;m.className="m";m.textContent="Kod digunakan: diskaun "+disc+"%"}
  catch(e){disc=0;code="";m.className="e";m.textContent=e.message}total()};
 total();
+let avOK=null,avT=null,avQ=0;
+$("#un").oninput=()=>{clearTimeout(avT);const v=$("#un").value.trim().replace(/^@/,""),box=$("#av");avOK=null;const q=++avQ;
+ if(v.length<3){box.innerHTML="";return}
+ box.textContent="Mencari akaun...";
+ avT=setTimeout(async()=>{try{const r=await api("avatar?u="+encodeURIComponent(v));if(q!==avQ)return;
+  if(r.found){avOK=true;box.innerHTML=`<div class="r" style="gap:10px;justify-content:flex-start;margin-top:4px"><img src="${esc(r.img)}" alt="avatar" style="width:64px;height:64px;flex:0 0 64px;border-radius:50%;object-fit:cover"><div><b>${esc(r.displayName)}</b><br><span class="m">@${esc(r.name)} ✓ Pastikan ini akaun anda</span></div></div>`}
+  else{avOK=false;box.innerHTML='<span class="e">Username tidak dijumpai.</span>'}
+ }catch(e){if(q!==avQ)return;avOK=null;box.innerHTML='<span class="m">Tak dapat semak avatar sekarang.</span>'}},500)};
 $("#go").onclick=async()=>{const er=$("#er");er.textContent="";const n=tt(),f=$("#rc").files[0];
- const un=$("#un").value.trim(),rd=$("#robloxDisplay").value.trim(),rn=$("#rn").value.trim(),ph=$("#ph").value.trim();
+ const un=$("#un").value.trim(),ph=$("#ph").value.trim();
  if(!st.open)return er.textContent="Maaf, kedai sedang tutup.";
- if(!n||!un||!rd||!rn||!ph)return er.textContent="Sila lengkapkan jumlah & maklumat.";
+ if(!n||!un||!ph)return er.textContent="Sila lengkapkan jumlah & maklumat.";
+ if(avOK===false)return er.textContent="Username Roblox tidak dijumpai. Sila semak ejaan.";
  if(n>st.stock)return er.textContent="Stok tidak cukup.";
  if(!f)return er.textContent="Sila upload resit bayaran.";
  if(!$("#wk").checked)return er.textContent="Sila tick warning dahulu.";
  $("#go").disabled=true;
  try{const receipt=await shrink(f);
-  const r=await api("order","POST",{username:un,robloxDisplay:rd,realName:rn,phone:ph,robux:n,promo:code,receipt});
+  const r=await api("order","POST",{username:un,phone:ph,robux:n,promo:code,receipt});
   try{localStorage.setItem("wyn_o",r.id)}catch(e){}track(r.id);loadState();scrollTo(0,$("#stt").offsetTop)
  }catch(x){er.textContent=x.status?x.message:"Gagal hantar order. Cuba lagi.";$("#go").disabled=false}};
 const last=(()=>{try{return localStorage.getItem("wyn_o")}catch(e){return null}})();if(last)track(last);
@@ -175,8 +191,8 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
  document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>confirm("Padam review ni?")&&act("admin/review/"+b.dataset.rd,"DELETE"));
  ords();sal()}
 function ords(){const S=["Menunggu","Diproses","Limit","Siap","Ditolak"];
- $("#ords").innerHTML=D.orders.map(o=>`<div class="row"><b>${esc(o.username)} (${esc(o.display||"-")}) • ${o.robux} R • ${rm(o.total)}</b>
-<div class="m">${esc(o.realName)} • ${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}${o.promo?" • "+esc(o.promo):""}</div>
+ $("#ords").innerHTML=D.orders.map(o=>`<div class="row"><b>${esc(o.username)} • ${o.robux} R • ${rm(o.total)}</b>
+<div class="m">${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}${o.promo?" • "+esc(o.promo):""}</div>
 <details data-r="${o.id}"><summary class="m">Lihat resit</summary><div></div></details>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.map(s=>`<button class="${o.status===s?"":"g"}" data-o="${o.id}" data-s="${s}">${s}</button>`).join("")}<button class="g" data-od="${o.id}">🗑 Padam</button></div></div>`).join("")||'<div class="m">Tiada order.</div>';
  document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>act("admin/order/"+b.dataset.o+"/status","POST",{status:b.dataset.s}));
