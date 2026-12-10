@@ -265,14 +265,15 @@ export default {
         if (!(await isAdmin(req, env))) return fail("Tidak dibenarkan", 401);
 
         if (path === "/api/admin/data" && m === "GET") {
-          const [cfg, stock, promos, orders, reviews, proofs] = await Promise.all([
+          const [cfg, stock, promos, orders, reviews, proofs, sales] = await Promise.all([
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
             db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
+            db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE status='Siap'").first(),
           ]);
-          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results });
+          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results, sales });
         }
 
         if (path === "/api/admin/stock" && m === "POST") {
