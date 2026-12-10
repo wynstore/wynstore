@@ -17,6 +17,9 @@ async function init(db) {
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('config',?)").bind(JSON.stringify(DEFAULT_CFG)),
   ]);
+  // Column baru (error "duplicate column" diabaikan kalau dah wujud)
+  try { await db.prepare("ALTER TABLE reviews ADD COLUMN photo TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN display TEXT DEFAULT ''").run(); } catch (e) {}
   inited = true;
 }
 
@@ -80,6 +83,14 @@ async function isAdmin(req, env) {
 const clean = (s, n) => String(s ?? "").trim().slice(0, n);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
 
+// data:image/...;base64,... -> Response gambar
+function dataUrlResponse(dataUrl, cache) {
+  const [head, b64] = dataUrl.split(",");
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, { headers: { "content-type": head.slice(5, head.indexOf(";")), "cache-control": cache } });
+}
+
 // ---------- Notification Telegram ----------
 async function notifyTelegram(env, o) {
   if (!env.BOT_TOKEN || !env.CHAT_ID) return;
@@ -88,6 +99,7 @@ async function notifyTelegram(env, o) {
       `🛒 Order baru WynStore\n` +
       `Nama: ${o.realName}\n` +
       `Roblox: ${o.username}\n` +
+      `Display: ${o.display}\n` +
       `Phone: ${o.phone}\n` +
       `Robux: ${o.robux}\n` +
       `Jumlah: RM ${o.total.toFixed(2)}` +
@@ -124,10 +136,10 @@ export default {
 
       if (path === "/api/order" && m === "POST") {
         const b = await body(req);
-        const username = clean(b.username, 40), realName = clean(b.realName, 80), phone = clean(b.phone, 20);
+        const username = clean(b.username, 40), display = clean(b.robloxDisplay, 40), realName = clean(b.realName, 80), phone = clean(b.phone, 20);
         const robux = Math.floor(+b.robux);
         const receipt = String(b.receipt || "");
-        if (!username || !realName || !phone) return fail("Sila lengkapkan maklumat.");
+        if (!username || !display || !realName || !phone) return fail("Sila lengkapkan maklumat.");
         if (!(robux >= 10 && robux % 10 === 0 && robux <= 1000000)) return fail("Minimum 10, gandaan 10 sahaja.");
         if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 700000) return fail("Resit tidak sah / terlalu besar.");
         const cfg = await getCfg(db);
@@ -146,15 +158,15 @@ export default {
         if (!upd.meta.changes) return fail("Stok tidak cukup.");
         const id = "o" + Date.now().toString(36) + crypto.randomUUID().slice(0, 6);
         try {
-          await db.prepare("INSERT INTO orders (id,username,real_name,phone,robux,total,promo,status,receipt,ts) VALUES (?,?,?,?,?,?,?,?,?,?)")
-            .bind(id, username, realName, phone, robux, total, code, "Menunggu", receipt, Date.now()).run();
+          await db.prepare("INSERT INTO orders (id,username,display,real_name,phone,robux,total,promo,status,receipt,ts) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+            .bind(id, username, display, realName, phone, robux, total, code, "Menunggu", receipt, Date.now()).run();
         } catch (e) {
           await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(robux).run();
           throw e;
         }
 
         // Hantar notification ke Telegram
-        await notifyTelegram(env, { realName, username, phone, robux, total, code });
+        await notifyTelegram(env, { realName, username, display, phone, robux, total, code });
 
         return json({ id, total });
       }
@@ -171,16 +183,25 @@ export default {
       }
 
       if (path === "/api/reviews" && m === "GET") {
-        const r = await db.prepare("SELECT stars, text, ts FROM reviews ORDER BY ts DESC LIMIT 20").all();
+        const r = await db.prepare("SELECT id, stars, text, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 20").all();
         return json(r.results);
       }
       if (path === "/api/reviews" && m === "POST") {
         const b = await body(req);
         const text = clean(b.text, 300);
         const stars = Math.min(5, Math.max(1, Math.floor(+b.stars) || 5));
+        const photo = String(b.photo || "");
         if (!text) return fail("Tulis review dahulu.");
-        await db.prepare("INSERT INTO reviews (stars,text,ts) VALUES (?,?,?)").bind(stars, text, Date.now()).run();
+        if (photo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 300000)) return fail("Gambar tak sah / terlalu besar.");
+        await db.prepare("INSERT INTO reviews (stars,text,ts,photo) VALUES (?,?,?,?)").bind(stars, text, Date.now(), photo).run();
         return json({ ok: true });
+      }
+
+      // Gambar review
+      if ((mm = path.match(/^\/api\/review\/(\d+)\/photo$/)) && m === "GET") {
+        const o = await db.prepare("SELECT photo FROM reviews WHERE id=?").bind(+mm[1]).first();
+        if (!o || !o.photo) return fail("Tak jumpa", 404);
+        return dataUrlResponse(o.photo, "public, max-age=86400");
       }
 
       // ===== Admin =====
@@ -199,8 +220,8 @@ export default {
           const [cfg, stock, promos, orders, reviews] = await Promise.all([
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
-            db.prepare("SELECT id, username, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
-            db.prepare("SELECT id, stars, text, ts FROM reviews ORDER BY ts DESC LIMIT 50").all(),
+            db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
+            db.prepare("SELECT id, stars, text, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
           ]);
           return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results });
         }
@@ -263,10 +284,7 @@ export default {
         if ((mm = path.match(/^\/api\/admin\/receipt\/([\w-]+)$/)) && m === "GET") {
           const o = await db.prepare("SELECT receipt FROM orders WHERE id=?").bind(mm[1]).first();
           if (!o) return fail("Tak jumpa", 404);
-          const [head, b64] = o.receipt.split(",");
-          const bin = atob(b64), bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          return new Response(bytes, { headers: { "content-type": head.slice(5, head.indexOf(";")), "cache-control": "private, max-age=3600" } });
+          return dataUrlResponse(o.receipt, "private, max-age=3600");
         }
       }
 
