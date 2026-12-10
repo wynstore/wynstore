@@ -1,7 +1,7 @@
 // WynStore API - Cloudflare Worker + D1
 // Static files (public/) dihidang oleh Cloudflare; Worker ni handle /api/* sahaja.
 
-const PRICE_PER_10 = 0.39;
+// RM 0.39 / 10 Robux = RM 0.039 / Robux (dibundar ke sen)
 const STATUSES = ["Menunggu", "Diproses", "Limit", "Siap", "Ditolak"];
 const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false };
 const enc = new TextEncoder();
@@ -22,6 +22,7 @@ async function init(db) {
   // Column baru (error "duplicate column" diabaikan kalau dah wujud)
   try { await db.prepare("ALTER TABLE reviews ADD COLUMN photo TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE reviews ADD COLUMN name TEXT DEFAULT ''").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN renewed INTEGER DEFAULT 0").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN display TEXT DEFAULT ''").run(); } catch (e) {}
   inited = true;
 }
@@ -55,7 +56,7 @@ function isOpen(cfg) {
   if (o === c) return true; // sama = 24 jam
   return o < c ? (m >= o && m < c) : (m >= o || m < c); // support lepas tengah malam
 }
-const price = (n) => Math.round((n / 10) * PRICE_PER_10 * 100) / 100;
+const price = (n) => Math.round((n * 39) / 10) / 100;
 
 async function checkPromo(db, code) {
   code = String(code || "").trim().toUpperCase().slice(0, 40);
@@ -159,7 +160,7 @@ export default {
         const robux = Math.floor(+b.robux);
         const receipt = String(b.receipt || "");
         if (!username || !display || !realName || !phone) return fail("Sila lengkapkan maklumat.");
-        if (!(robux >= 10 && robux % 10 === 0 && robux <= 1000000)) return fail("Minimum 10, gandaan 10 sahaja.");
+        if (!(Number.isInteger(+b.robux) && robux >= 10 && robux <= 1000000)) return fail("Minimum 10 Robux.");
         if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 700000) return fail("Resit tidak sah / terlalu besar.");
         const cfg = await getCfg(db);
         if (!isOpen(cfg)) return fail("Maaf, kedai sedang tutup.");
@@ -272,7 +273,7 @@ export default {
             db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
-            db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE status='Siap'").first(),
+            db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE status='Siap' AND COALESCE(renewed,0)=0").first(),
             db.prepare("SELECT v FROM kv WHERE k='note'").first(),
           ]);
           return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results, sales, note: noteRow ? noteRow.v : "" });
@@ -282,6 +283,12 @@ export default {
           const n = Math.floor(+(await body(req)).left);
           if (!(n >= 0)) return fail("Nombor tak sah");
           await db.prepare("UPDATE kv SET v=? WHERE k='stock'").bind(String(n)).run();
+          return json({ ok: true });
+        }
+
+        // Renew rekod jualan: order tak dipadam, cuma tak dikira lagi dalam jumlah
+        if (path === "/api/admin/sales/renew" && m === "POST") {
+          await db.prepare("UPDATE orders SET renewed=1 WHERE status='Siap'").run();
           return json({ ok: true });
         }
 
@@ -338,7 +345,8 @@ export default {
         if ((mm = path.match(/^\/api\/admin\/order\/([\w-]+)\/status$/)) && m === "POST") {
           const s = (await body(req)).status;
           if (!STATUSES.includes(s)) return fail("Status tak sah");
-          await db.prepare("UPDATE orders SET status=? WHERE id=?").bind(s, mm[1]).run();
+          // renewed reset bila status berubah (supaya order yang siap semula dikira balik)
+          await db.prepare("UPDATE orders SET renewed = CASE WHEN status != ?1 THEN 0 ELSE COALESCE(renewed,0) END, status = ?1 WHERE id = ?2").bind(s, mm[1]).run();
           return json({ ok: true });
         }
 
