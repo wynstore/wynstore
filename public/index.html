@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ms"><head><meta charset="utf-8"><title>WynStore</title>
-<meta name="description" content="WynStore - Store (Robux) Malaysia. Bayar guna QR DuitNow.">
+<meta name="description" content="WynStore - kedai (Robux) Malaysia. Bayar guna QR DuitNow.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="WynStore">
-<meta property="og:title" content="WynStore 🎀 Store Robux">
+<meta property="og:title" content="WynStore 🎀 Kedai Robux Malaysia">
 <meta property="og:description" content="Fast process, trusted seller, safe &amp; legal. Bayar guna QR DuitNow.">
 <meta property="og:url" content="https://storewyn.wynstores0.workers.dev/">
 <meta property="og:image" content="https://storewyn.wynstores0.workers.dev/logo.jpg">
@@ -76,6 +76,7 @@ app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:15
 <div class="c"><h2>🎀 Polisi pulangan</h2><div class="m">• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div></div>
 <div class="c"><h2>🎀 Cara order</h2><div class="m">1.Pilih amount 2.Masukkan username 3.Masukkan nama sebenar seperti pembayaran 4.Bayar dan checkout</div></div>
 <div class="c"><h2>🎀 Waktu operasi</h2><div>Buka–Tutup: <b id="hrs">${st.openTime} – ${st.closeTime}</b></div><div class="m" style="margin-top:6px">Pertanyaan? WhatsApp Wyn: <a href="https://wa.me/601126270494">01126270494</a></div></div>
+<div class="c" id="pfc" style="display:none"><h2>🎀 Bukti jualan</h2><div id="pf" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div></div>
 <div class="c"><h2>🎀 Rating &amp; review</h2><div class="r"><input id="rt" type="number" min="1" max="5" value="5"><span class="m">bintang (1-5)</span></div><textarea id="rv" rows="2" placeholder="Tulis review"></textarea><input id="rp" type="file" accept="image/*"><div class="m">Gambar review (pilihan)</div><div class="e" id="re"></div><button id="rs">Hantar review</button><div id="rsum" class="m"></div><div id="rl"></div></div>
 <p class="m" style="text-align:center">Terima kasih kerana menyokong WynStore! 🎀</p>`;
 live();every(loadState,10000);
@@ -110,8 +111,10 @@ $("#rs").onclick=async()=>{const v=$("#rv").value.trim(),re=$("#re");re.textCont
 async function loadRating(){try{const r=await api("rating"),z=$("#rsum");if(z)z.textContent=r.count?("⭐ "+r.avg+" / 5 • "+r.count+" review"):"Belum ada review"}catch(x){}}
 async function loadReviews(){loadRating();try{const L=await api("reviews"),l=$("#rl");if(!l)return;l.innerHTML=L.map(r=>`<div class="row"><b style="color:var(--pk)">${stars(r.stars)}</b><br>${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:200px;margin-top:6px">`:""}</div>`).join("")}catch(e){}}
 every(loadReviews,20000);
+async function loadProofs(){try{const L=await api("proofs"),p=$("#pf");if(!p)return;$("#pfc").style.display=L.length?"":"none";p.innerHTML=L.map(r=>`<a href="/api/proof/${r.id}/photo" target="_blank" style="text-decoration:none;color:inherit"><img loading="lazy" src="/api/proof/${r.id}/photo" alt="bukti jualan" style="width:100%;aspect-ratio:3/4;object-fit:cover">${r.caption?`<div class="m">${esc(r.caption)}</div>`:""}</a>`).join("")}catch(e){}}
+every(loadProofs,60000);
 }
-function shrink(f){return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,700/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(f)})}
+function shrink(f,max,q){max=max||700;q=q||.6;return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",q))};i.onerror=no;i.src=URL.createObjectURL(f)})}
 function track(id){const box=$("#stt");if(!box)return;
  const msg={Menunggu:"Order anda akan diproses tak lama lagi.",Diproses:"Order sedang diproses, ambil masa 1–10 minit.",Siap:"Order siap! Terima kasih kerana beli 🎀",Ditolak:"Order ditolak. Sila WhatsApp admin untuk bantuan."};
  every(async()=>{try{const o=await api("order/"+id);box.innerHTML=`<div class="c"><h2>🎀 Status order</h2><span class="b">${esc(o.status)}</span> <span class="m">${o.robux} Robux</span><div class="m" style="margin-top:6px">${esc(msg[o.status]||"")}</div></div>`}
@@ -132,6 +135,7 @@ function draw(){const c=D.config;sig=D.orders.map(o=>o.id+o.status).join();
 <div class="c"><h2>🎀 Stok Robux</h2><div class="r"><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks">Simpan</button></div></div>
 <div class="c"><h2>🎀 Waktu operasi</h2><div class="r"><input id="o1" type="time" value="${esc(c.open)}"><input id="o2" type="time" value="${esc(c.close)}"></div><label class="r" style="margin:6px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs">Simpan</button></div>
 <div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}</span><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
+<div class="c"><h2>🎀 Bukti jualan</h2>${(D.proofs||[]).map(r=>`<div class="row r"><span><img loading="lazy" src="/api/proof/${r.id}/photo" alt="bukti" style="max-width:120px">${r.caption?`<br>${esc(r.caption)}`:""}</span><button class="g" data-xd="${r.id}">Padam</button></div>`).join("")}<input id="xc" placeholder="Kapsyen (pilihan)"><input id="xf" type="file" accept="image/*" multiple><div class="e" id="xe"></div><button id="xa">Tambah bukti</button></div>
 <div class="c"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class="row r"><span><b style="color:var(--pk)">${stars(r.stars)}</b> ${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:140px;margin-top:6px">`:""}</span><button class="g" data-rd="${r.id}">Padam</button></div>`).join("")||'<div class="m">Tiada review.</div>'}</div>
 <div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>`;
  $("#lo").onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}stopAll();login()};
@@ -139,6 +143,13 @@ function draw(){const c=D.config;sig=D.orders.map(o=>o.id+o.status).join();
  $("#cs").onclick=()=>act("admin/config","POST",{open:$("#o1").value,close:$("#o2").value,closed:$("#cl").checked});
  $("#pad").onclick=()=>act("admin/promo","POST",{code:$("#pn").value,discount:+$("#pd").value,expires:$("#pe").value});
  document.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>confirm("Padam kod "+b.dataset.pd+"?")&&act("admin/promo/"+encodeURIComponent(b.dataset.pd),"DELETE"));
+ $("#xa").onclick=async()=>{const fs=[...$("#xf").files],e=$("#xe"),b=$("#xa"),cap=$("#xc").value;e.textContent="";if(!fs.length)return e.textContent="Pilih gambar dahulu.";b.disabled=true;
+  let ok=0;
+  for(const f of fs){b.textContent="Upload "+(ok+1)+"/"+fs.length+"...";
+   try{await api("admin/proof","POST",{caption:cap,photo:await shrink(f,900,.7)});ok++}catch(x){e.textContent="Gagal upload gambar "+(ok+1)+": "+(x.message||"")+". "+ok+" berjaya.";break}}
+  try{D=await api("admin/data")}catch(x){}
+  if(ok===fs.length)draw();else{b.disabled=false;b.textContent="Tambah bukti"}};
+ document.querySelectorAll("[data-xd]").forEach(b=>b.onclick=()=>confirm("Padam bukti ni?")&&act("admin/proof/"+b.dataset.xd,"DELETE"));
  document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>confirm("Padam review ni?")&&act("admin/review/"+b.dataset.rd,"DELETE"));
  ords()}
 function ords(){const S=["Menunggu","Diproses","Siap","Ditolak"];
