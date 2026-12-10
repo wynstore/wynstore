@@ -20,6 +20,7 @@ async function init(db) {
   ]);
   // Column baru (error "duplicate column" diabaikan kalau dah wujud)
   try { await db.prepare("ALTER TABLE reviews ADD COLUMN photo TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE reviews ADD COLUMN name TEXT DEFAULT ''").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN display TEXT DEFAULT ''").run(); } catch (e) {}
   inited = true;
 }
@@ -80,6 +81,9 @@ async function isAdmin(req, env) {
   if (!exp || !sig || +exp < Date.now()) return false;
   return same(sig, await hmac(env.ADMIN_PASSWORD, "admin:" + exp));
 }
+
+// "daniel123" -> "da***" (nama penuh tak keluar dari server)
+const maskName = (u) => { const a = Array.from(String(u || "").trim()); if (!a.length) return ""; return a.slice(0, a.length > 3 ? 2 : 1).join("") + "***"; };
 
 const clean = (s, n) => String(s ?? "").trim().slice(0, n);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
@@ -184,7 +188,7 @@ export default {
       }
 
       if (path === "/api/reviews" && m === "GET") {
-        const r = await db.prepare("SELECT id, stars, text, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 20").all();
+        const r = await db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 20").all();
         return json(r.results);
       }
       if (path === "/api/reviews" && m === "POST") {
@@ -194,7 +198,14 @@ export default {
         const photo = String(b.photo || "");
         if (!text) return fail("Tulis review dahulu.");
         if (photo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 300000)) return fail("Gambar tak sah / terlalu besar.");
-        await db.prepare("INSERT INTO reviews (stars,text,ts,photo) VALUES (?,?,?,?)").bind(stars, text, Date.now(), photo).run();
+        // nama auto dari order pembeli (username Roblox, di-mask)
+        let name = "";
+        const oid = String(b.order || "");
+        if (/^[\w-]+$/.test(oid)) {
+          const o = await db.prepare("SELECT username FROM orders WHERE id=?").bind(oid).first();
+          if (o) name = maskName(o.username);
+        }
+        await db.prepare("INSERT INTO reviews (stars,text,ts,photo,name) VALUES (?,?,?,?,?)").bind(stars, text, Date.now(), photo, name).run();
         return json({ ok: true });
       }
 
@@ -233,7 +244,7 @@ export default {
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
             db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
-            db.prepare("SELECT id, stars, text, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
+            db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
           ]);
           return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results });
