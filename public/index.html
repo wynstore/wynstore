@@ -136,16 +136,19 @@ function admin(){stopAll();if(!tok())return login();every(adm,15000)}
 async function adm(){
  try{D=await api("admin/data")}catch(e){if(e.status===401){try{localStorage.removeItem(TK)}catch(x){}stopAll();login()}return}
  if(!$("#ords"))return draw();
+ sal();
  const s=D.orders.map(o=>o.id+o.status).join();if(s!==sig){sig=s;ords()}}
+function sal(){const s=D&&D.sales;if(!s||!$("#slrm"))return;$("#slrm").textContent=rm(s.rm);$("#slm").textContent=s.n+" order siap • "+s.rb+" Robux"}
 async function act(p,m,d){try{await api(p,m,d);D=await api("admin/data");draw()}catch(e){alert(e.message)}}
 function draw(){const c=D.config;sig=D.orders.map(o=>o.id+o.status).join();
  app.innerHTML=`<h1>Admin</h1><div class="r"><button class="g" id="lo">Log keluar</button></div>
-<div class="c"><h2>🎀 Stok Robux</h2><div class="r"><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks">Simpan</button></div></div>
+<div style="display:flex;gap:10px;align-items:stretch"><div class="c" style="flex:1.2;margin:12px 0;min-width:0"><h2>🎀 Stok Robux</h2><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks" style="width:100%;margin-top:4px">Simpan</button></div>
+<div class="c" style="flex:1;margin:12px 0;min-width:0"><h2>🎀 Rekod jualan</h2><div class="tot" id="slrm"></div><div class="m" id="slm"></div></div></div>
 <div class="c"><h2>🎀 Waktu operasi</h2><div class="r"><input id="o1" type="time" value="${esc(c.open)}"><input id="o2" type="time" value="${esc(c.close)}"></div><label class="r" style="margin:6px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
 <div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}</span><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
+<div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>
 <div class="c"><h2>🎀 Bukti jualan</h2><div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px">${(D.proofs||[]).map(r=>`<div style="flex:0 0 auto;scroll-snap-align:start"><img loading="lazy" src="/api/proof/${r.id}/photo" alt="bukti" style="height:160px;width:auto;max-width:none;display:block">${r.caption?`<div class="m" style="max-width:140px">${esc(r.caption)}</div>`:""}<button class="g" data-xd="${r.id}" style="width:100%;margin-top:4px;padding:6px">Padam</button></div>`).join("")||'<div class="m">Tiada bukti.</div>'}</div><input id="xc" placeholder="Kapsyen (pilihan)"><input id="xf" type="file" accept="image/*" multiple><div class="e" id="xe"></div><button id="xa">Tambah bukti</button></div>
-<div class="c"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class="row r"><span><b style="color:var(--pk)">${stars(r.stars)}</b>${r.name?` <span class="m">${esc(r.name)}</span>`:""} ${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:140px;margin-top:6px">`:""}</span><button class="g" data-rd="${r.id}">Padam</button></div>`).join("")||'<div class="m">Tiada review.</div>'}</div>
-<div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>`;
+<div class="c"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class="row r"><span><b style="color:var(--pk)">${stars(r.stars)}</b>${r.name?` <span class="m">${esc(r.name)}</span>`:""} ${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:140px;margin-top:6px">`:""}</span><button class="g" data-rd="${r.id}">Padam</button></div>`).join("")||'<div class="m">Tiada review.</div>'}</div>`;
  $("#lo").onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}stopAll();login()};
  $("#sks").onclick=()=>act("admin/stock","POST",{left:+$("#sk").value});
  const saveCfg=async()=>{const m=$("#cm");if(!$("#o1").value||!$("#o2").value)return;m.className="m";m.textContent="Menyimpan...";
@@ -162,7 +165,7 @@ function draw(){const c=D.config;sig=D.orders.map(o=>o.id+o.status).join();
   if(ok===fs.length)draw();else{b.disabled=false;b.textContent="Tambah bukti"}};
  document.querySelectorAll("[data-xd]").forEach(b=>b.onclick=()=>confirm("Padam bukti ni?")&&act("admin/proof/"+b.dataset.xd,"DELETE"));
  document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>confirm("Padam review ni?")&&act("admin/review/"+b.dataset.rd,"DELETE"));
- ords()}
+ ords();sal()}
 function ords(){const S=["Menunggu","Diproses","Limit","Siap","Ditolak"];
  $("#ords").innerHTML=D.orders.map(o=>`<div class="row"><b>${esc(o.username)} (${esc(o.display||"-")}) • ${o.robux} R • ${rm(o.total)}</b>
 <div class="m">${esc(o.realName)} • ${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}${o.promo?" • "+esc(o.promo):""}</div>
