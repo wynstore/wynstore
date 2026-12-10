@@ -175,6 +175,19 @@ export default {
         return json({ found: true, name: r.name, displayName: r.displayName, img: r.img });
       }
 
+      // Semak order: no invois / no phone / username (info terhad sahaja)
+      if (path === "/api/lookup" && m === "GET") {
+        const q = clean(url.searchParams.get("q"), 40).replace(/^@/, "");
+        if (q.length < 3) return fail("Masukkan sekurang-kurangnya 3 aksara.");
+        const digits = q.replace(/\D/g, "");
+        const last9 = digits.length >= 9 ? digits.slice(-9) : "";
+        const r = await db.prepare(
+          "SELECT id, status, robux, ts FROM orders WHERE id = ?1 COLLATE NOCASE OR username = ?1 COLLATE NOCASE " +
+          "OR (?2 != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(phone,'-',''),' ',''),'+',''),-9) = ?2) ORDER BY ts DESC LIMIT 5"
+        ).bind(q, last9).all();
+        return json(r.results);
+      }
+
       if (path === "/api/promo" && m === "POST") {
         const r = await checkPromo(db, (await body(req)).code);
         return r.error ? fail(r.error) : json(r);
@@ -249,7 +262,7 @@ export default {
       }
 
       if (path === "/api/reviews" && m === "GET") {
-        const r = await db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 20").all();
+        const r = await db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 100").all();
         return json(r.results);
       }
       if (path === "/api/reviews" && m === "POST") {
