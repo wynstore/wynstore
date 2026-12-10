@@ -29,6 +29,7 @@ button.g{background:var(--pk2);color:var(--ink)}button:disabled{opacity:.5}
 .tot{font-size:1.4rem;font-weight:700;color:var(--pk)}.m{font-size:.85rem;opacity:.8}.e{color:#d33;font-size:.9rem}
 img{max-width:100%;border-radius:12px}.row{border-top:1px dashed var(--ln);padding:8px 0}
 a{color:var(--pk)}
+input.tm{display:block;width:100%;max-width:100%;min-width:0;height:38px;padding:4px 8px;font-size:.95rem;text-align:center;-webkit-appearance:none;appearance:none}
  </style>
 </head><body><main id="app"></main>
 <script>
@@ -144,7 +145,7 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
  app.innerHTML=`<h1>Admin</h1><div class="r"><button class="g" id="lo">Log keluar</button></div>
 <div style="display:flex;gap:10px;align-items:stretch"><div class="c" style="flex:1.2;margin:12px 0;min-width:0"><h2>🎀 Stok Robux</h2><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks" style="width:100%;margin-top:4px">Simpan</button></div>
 <div class="c" style="flex:1;margin:12px 0;min-width:0"><h2>🎀 Rekod jualan</h2><div class="tot" id="slrm"></div><div class="m" id="slm"></div></div></div>
-<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch"><div class="c" style="margin:12px 0;min-width:0"><h2>🎀 Waktu operasi</h2><div class="m">Buka</div><input id="o1" type="time" value="${esc(c.open)}"><div class="m">Tutup</div><input id="o2" type="time" value="${esc(c.close)}"><label class="r" style="margin:8px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs" style="width:100%">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch"><div class="c" style="margin:12px 0;min-width:0"><h2>🎀 Waktu operasi</h2><div class="m">Buka</div><input class="tm" id="o1" type="time" value="${esc(c.open)}"><div class="m">Tutup</div><input class="tm" id="o2" type="time" value="${esc(c.close)}"><label class="r" style="margin:8px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs" style="width:100%">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
 <div class="c" style="margin:12px 0;min-width:0;display:flex;flex-direction:column"><h2>🎀 Catatan</h2><textarea id="nt" placeholder="Tulis catatan..." style="flex:1;height:0;min-height:90px;resize:none">${esc(D.note||"")}</textarea><button id="nts" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="ntm" style="margin-top:6px"></div></div></div>
 <div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}</span><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
 <div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>
