@@ -16,6 +16,7 @@ async function init(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER, text TEXT, ts INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS proofs (id INTEGER PRIMARY KEY AUTOINCREMENT, caption TEXT, photo TEXT, ts INTEGER)"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
+    db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('note','')"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('config',?)").bind(JSON.stringify(DEFAULT_CFG)),
   ]);
   // Column baru (error "duplicate column" diabaikan kalau dah wujud)
@@ -265,21 +266,28 @@ export default {
         if (!(await isAdmin(req, env))) return fail("Tidak dibenarkan", 401);
 
         if (path === "/api/admin/data" && m === "GET") {
-          const [cfg, stock, promos, orders, reviews, proofs, sales] = await Promise.all([
+          const [cfg, stock, promos, orders, reviews, proofs, sales, noteRow] = await Promise.all([
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
             db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE status='Siap'").first(),
+            db.prepare("SELECT v FROM kv WHERE k='note'").first(),
           ]);
-          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results, sales });
+          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results, sales, note: noteRow ? noteRow.v : "" });
         }
 
         if (path === "/api/admin/stock" && m === "POST") {
           const n = Math.floor(+(await body(req)).left);
           if (!(n >= 0)) return fail("Nombor tak sah");
           await db.prepare("UPDATE kv SET v=? WHERE k='stock'").bind(String(n)).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/note" && m === "POST") {
+          const text = String((await body(req)).text ?? "").slice(0, 5000);
+          await db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES ('note',?)").bind(text).run();
           return json({ ok: true });
         }
 
