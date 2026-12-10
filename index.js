@@ -14,6 +14,7 @@ async function init(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, discount REAL NOT NULL, expires TEXT NOT NULL DEFAULT '')"),
     db.prepare("CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, username TEXT, real_name TEXT, phone TEXT, robux INTEGER, total REAL, promo TEXT, status TEXT, receipt TEXT, ts INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER, text TEXT, ts INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS proofs (id INTEGER PRIMARY KEY AUTOINCREMENT, caption TEXT, photo TEXT, ts INTEGER)"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('config',?)").bind(JSON.stringify(DEFAULT_CFG)),
   ]);
@@ -204,6 +205,17 @@ export default {
         return dataUrlResponse(o.photo, "public, max-age=86400");
       }
 
+      // Bukti jualan (public)
+      if (path === "/api/proofs" && m === "GET") {
+        const r = await db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 30").all();
+        return json(r.results);
+      }
+      if ((mm = path.match(/^\/api\/proof\/(\d+)\/photo$/)) && m === "GET") {
+        const o = await db.prepare("SELECT photo FROM proofs WHERE id=?").bind(+mm[1]).first();
+        if (!o || !o.photo) return fail("Tak jumpa", 404);
+        return dataUrlResponse(o.photo, "public, max-age=86400");
+      }
+
       // ===== Admin =====
       if (path === "/api/admin/login" && m === "POST") {
         if (!env.ADMIN_PASSWORD) return fail("ADMIN_PASSWORD belum diset di Cloudflare.", 503);
@@ -217,13 +229,14 @@ export default {
         if (!(await isAdmin(req, env))) return fail("Tidak dibenarkan", 401);
 
         if (path === "/api/admin/data" && m === "GET") {
-          const [cfg, stock, promos, orders, reviews] = await Promise.all([
+          const [cfg, stock, promos, orders, reviews, proofs] = await Promise.all([
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
             db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
+            db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
           ]);
-          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results });
+          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results });
         }
 
         if (path === "/api/admin/stock" && m === "POST") {
@@ -255,6 +268,19 @@ export default {
 
         if ((mm = path.match(/^\/api\/admin\/promo\/(.+)$/)) && m === "DELETE") {
           await db.prepare("DELETE FROM promos WHERE code=?").bind(decodeURIComponent(mm[1])).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/proof" && m === "POST") {
+          const b = await body(req);
+          const caption = clean(b.caption, 200), photo = String(b.photo || "");
+          if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 600000) return fail("Gambar tak sah / terlalu besar.");
+          await db.prepare("INSERT INTO proofs (caption,photo,ts) VALUES (?,?,?)").bind(caption, photo, Date.now()).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/proof\/(\d+)$/)) && m === "DELETE") {
+          await db.prepare("DELETE FROM proofs WHERE id=?").bind(+mm[1]).run();
           return json({ ok: true });
         }
 
