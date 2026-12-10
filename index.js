@@ -100,37 +100,56 @@ function dataUrlResponse(dataUrl, cache) {
   return new Response(bytes, { headers: { "content-type": head.slice(5, head.indexOf(";")), "cache-control": cache } });
 }
 
-// ---------- Notification Telegram ----------
-async function notifyTelegram(env, o) {
-  if (!env.BOT_TOKEN || !env.CHAT_ID) return;
+// ---------- Roblox lookup (username -> id + avatar) ----------
+// return: {id,name,displayName,img} | {notFound:true} | null (Roblox tak dapat dicapai)
+async function robloxLookup(name) {
+  name = String(name || "").trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) return { notFound: true };
   try {
-    const text =
-      `🛒 Order baru WynStore\n` +
-      `Nama: ${o.realName}\n` +
-      `Roblox: ${o.username}\n` +
-      `Display: ${o.display}\n` +
-      `Phone: ${o.phone}\n` +
-      `Robux: ${o.robux}\n` +
-      `Jumlah: RM ${o.total.toFixed(2)}` +
-      (o.code ? `\nPromo: ${o.code}` : "");
-    await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+    const r = await fetch("https://users.roblox.com/v1/usernames/users", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.CHAT_ID, text }),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }),
     });
+    if (!r.ok) return null;
+    const u = ((await r.json()).data || [])[0];
+    if (!u) return { notFound: true };
+    let img = "";
+    try {
+      const t = await fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${u.id}&size=150x150&format=Png&isCircular=false`);
+      img = ((await t.json()).data || [])[0]?.imageUrl || "";
+    } catch (e) {}
+    if (!img) img = `https://www.roblox.com/headshot-thumbnail/image?userId=${u.id}&width=150&height=150&format=png`;
+    return { id: u.id, name: u.name, displayName: u.displayName, img };
+  } catch (e) { return null; }
+}
+
+// ---------- Notification Telegram ----------
+// Kalau ada gambar -> sendPhoto (caption = text). Kalau gagal -> sendMessage biasa.
+async function tg(env, text, img) {
+  if (!env.BOT_TOKEN || !env.CHAT_ID) return;
+  const call = (method, payload) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.CHAT_ID, ...payload }),
+  });
+  try {
+    if (img) { const r = await call("sendPhoto", { photo: img, caption: text }); if (r.ok) return; }
+    await call("sendMessage", { text });
   } catch (e) {}
 }
 
-async function notifyText(env, text) {
-  if (!env.BOT_TOKEN || !env.CHAT_ID) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.CHAT_ID, text }),
-    });
-  } catch (e) {}
+async function notifyTelegram(env, o) {
+  const text =
+    `🛒 Order baru WynStore\n` +
+    `Roblox: ${o.username}\n` +
+    (o.avatar ? `Display: ${o.avatar.displayName}\nProfil: https://www.roblox.com/users/${o.avatar.id}/profile\n` : "") +
+    `Phone: ${o.phone}\n` +
+    `Robux: ${o.robux}\n` +
+    `Jumlah: RM ${o.total.toFixed(2)}` +
+    (o.code ? `\nPromo: ${o.code}` : "");
+  await tg(env, text, o.avatar && o.avatar.img);
 }
+
+async function notifyText(env, text, img) { await tg(env, text, img); }
 
 export default {
   async fetch(req, env, ctx) {
@@ -149,6 +168,13 @@ export default {
         return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, stock: await getStock(db) });
       }
 
+      if (path === "/api/avatar" && m === "GET") {
+        const r = await robloxLookup(url.searchParams.get("u"));
+        if (!r) return fail("Tak dapat semak Roblox sekarang.", 502);
+        if (r.notFound) return json({ found: false });
+        return json({ found: true, name: r.name, displayName: r.displayName, img: r.img });
+      }
+
       if (path === "/api/promo" && m === "POST") {
         const r = await checkPromo(db, (await body(req)).code);
         return r.error ? fail(r.error) : json(r);
@@ -156,14 +182,19 @@ export default {
 
       if (path === "/api/order" && m === "POST") {
         const b = await body(req);
-        const username = clean(b.username, 40), display = clean(b.robloxDisplay, 40), realName = clean(b.realName, 80), phone = clean(b.phone, 20);
+        let username = clean(b.username, 40).replace(/^@/, ""); const phone = clean(b.phone, 20);
         const robux = Math.floor(+b.robux);
         const receipt = String(b.receipt || "");
-        if (!username || !display || !realName || !phone) return fail("Sila lengkapkan maklumat.");
+        if (!username || !phone) return fail("Sila lengkapkan maklumat.");
         if (!(Number.isInteger(+b.robux) && robux >= 10 && robux <= 1000000)) return fail("Minimum 10 Robux.");
         if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 700000) return fail("Resit tidak sah / terlalu besar.");
         const cfg = await getCfg(db);
         if (!isOpen(cfg)) return fail("Maaf, kedai sedang tutup.");
+
+        // Semak username di Roblox (server-side). Tak jumpa = tolak; Roblox down = teruskan tanpa avatar.
+        const avatar = await robloxLookup(username);
+        if (avatar && avatar.notFound) return fail("Username Roblox tidak dijumpai. Sila semak ejaan.");
+        if (avatar) username = avatar.name;
 
         let code = "", disc = 0;
         if (b.promo) {
@@ -178,15 +209,15 @@ export default {
         if (!upd.meta.changes) return fail("Stok tidak cukup.");
         const id = "o" + Date.now().toString(36) + crypto.randomUUID().slice(0, 6);
         try {
-          await db.prepare("INSERT INTO orders (id,username,display,real_name,phone,robux,total,promo,status,receipt,ts) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-            .bind(id, username, display, realName, phone, robux, total, code, "Menunggu", receipt, Date.now()).run();
+          await db.prepare("INSERT INTO orders (id,username,phone,robux,total,promo,status,receipt,ts) VALUES (?,?,?,?,?,?,?,?,?)")
+            .bind(id, username, phone, robux, total, code, "Menunggu", receipt, Date.now()).run();
         } catch (e) {
           await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(robux).run();
           throw e;
         }
 
         // Hantar notification ke Telegram
-        await notifyTelegram(env, { realName, username, display, phone, robux, total, code });
+        await notifyTelegram(env, { username, phone, robux, total, code, avatar });
 
         return json({ id, total });
       }
@@ -199,13 +230,16 @@ export default {
 
       // Customer hantar username baru bila order status Limit
       if ((mm = path.match(/^\/api\/order\/([\w-]+)\/username$/)) && m === "POST") {
-        const u = clean((await body(req)).username, 40);
+        let u = clean((await body(req)).username, 40).replace(/^@/, "");
         if (!u) return fail("Sila isi username.");
+        const av = await robloxLookup(u);
+        if (av && av.notFound) return fail("Username Roblox tidak dijumpai.");
+        if (av) u = av.name;
         const o = await db.prepare("SELECT username, robux FROM orders WHERE id=?").bind(mm[1]).first();
         if (!o) return fail("Order tak jumpa", 404);
         const upd = await db.prepare("UPDATE orders SET username=?, status='Menunggu' WHERE id=? AND status='Limit'").bind(u, mm[1]).run();
         if (!upd.meta.changes) return fail("Order ini tidak perlu tukar username.");
-        await notifyText(env, `🔁 Customer hantar semula (selepas Limit)\nUsername baru: ${u}\nUsername lama: ${o.username}\nRobux: ${o.robux}`);
+        await notifyText(env, `🔁 Customer hantar semula (selepas Limit)\nUsername baru: ${u}\nUsername lama: ${o.username}\nRobux: ${o.robux}` + (av ? `\nProfil: https://www.roblox.com/users/${av.id}/profile` : ""), av && av.img);
         return json({ ok: true });
       }
 
@@ -270,7 +304,7 @@ export default {
           const [cfg, stock, promos, orders, reviews, proofs, sales, noteRow] = await Promise.all([
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
-            db.prepare("SELECT id, username, display, real_name AS realName, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
+            db.prepare("SELECT id, username, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE status='Siap' AND COALESCE(renewed,0)=0").first(),
