@@ -2,7 +2,7 @@
 // Static files (public/) dihidang oleh Cloudflare; Worker ni handle /api/* sahaja.
 
 const PRICE_PER_10 = 0.39;
-const STATUSES = ["Menunggu", "Diproses", "Siap", "Ditolak"];
+const STATUSES = ["Menunggu", "Diproses", "Limit", "Siap", "Ditolak"];
 const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false };
 const enc = new TextEncoder();
 
@@ -50,7 +50,9 @@ const getStock = async (db) => +(await db.prepare("SELECT v FROM kv WHERE k='sto
 function isOpen(cfg) {
   if (cfg.closed) return false;
   const m = myt().min;
-  return m >= toMin(cfg.open) && m < toMin(cfg.close);
+  const o = toMin(cfg.open), c = toMin(cfg.close);
+  if (o === c) return true; // sama = 24 jam
+  return o < c ? (m >= o && m < c) : (m >= o || m < c); // support lepas tengah malam
 }
 const price = (n) => Math.round((n / 10) * PRICE_PER_10 * 100) / 100;
 
@@ -109,6 +111,17 @@ async function notifyTelegram(env, o) {
       `Robux: ${o.robux}\n` +
       `Jumlah: RM ${o.total.toFixed(2)}` +
       (o.code ? `\nPromo: ${o.code}` : "");
+    await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.CHAT_ID, text }),
+    });
+  } catch (e) {}
+}
+
+async function notifyText(env, text) {
+  if (!env.BOT_TOKEN || !env.CHAT_ID) return;
+  try {
     await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -180,6 +193,18 @@ export default {
       if ((mm = path.match(/^\/api\/order\/([\w-]+)$/)) && m === "GET") {
         const o = await db.prepare("SELECT status, robux FROM orders WHERE id=?").bind(mm[1]).first();
         return o ? json(o) : fail("Order tak jumpa", 404);
+      }
+
+      // Customer hantar username baru bila order status Limit
+      if ((mm = path.match(/^\/api\/order\/([\w-]+)\/username$/)) && m === "POST") {
+        const u = clean((await body(req)).username, 40);
+        if (!u) return fail("Sila isi username.");
+        const o = await db.prepare("SELECT username, robux FROM orders WHERE id=?").bind(mm[1]).first();
+        if (!o) return fail("Order tak jumpa", 404);
+        const upd = await db.prepare("UPDATE orders SET username=?, status='Menunggu' WHERE id=? AND status='Limit'").bind(u, mm[1]).run();
+        if (!upd.meta.changes) return fail("Order ini tidak perlu tukar username.");
+        await notifyText(env, `🔁 Customer hantar semula (selepas Limit)\nUsername baru: ${u}\nUsername lama: ${o.username}\nRobux: ${o.robux}`);
+        return json({ ok: true });
       }
 
       if (path === "/api/rating" && m === "GET") {
@@ -259,9 +284,10 @@ export default {
 
         if (path === "/api/admin/config" && m === "POST") {
           const b = await body(req);
+          const cur = await getCfg(db);
           const cfg = {
-            open: validTime(b.open) ? b.open : DEFAULT_CFG.open,
-            close: validTime(b.close) ? b.close : DEFAULT_CFG.close,
+            open: validTime(b.open) ? b.open : cur.open,
+            close: validTime(b.close) ? b.close : cur.close,
             closed: !!b.closed,
           };
           await db.prepare("UPDATE kv SET v=? WHERE k='config'").bind(JSON.stringify(cfg)).run();
