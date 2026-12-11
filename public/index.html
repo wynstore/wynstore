@@ -63,6 +63,11 @@ addEventListener("hashchange",route);
 function route(){stopAll();isAdmin()?admin():shop()}
 
 /* ---------- CUSTOMER ---------- */
+const OL=()=>{try{return JSON.parse(localStorage.getItem("wyn_os")||"[]")}catch(e){return []}};
+const OS=a=>{try{localStorage.setItem("wyn_os",JSON.stringify(a.slice(-5)))}catch(e){}};
+const addO=id=>{const a=OL().filter(x=>x!==id);a.push(id);OS(a)};
+const delO=id=>OS(OL().filter(x=>x!==id));
+const tks={};
 function shop(){
 app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)"><h1>WynStore</h1><p style="text-align:center;margin:0" class="m"><b style="font-size:1.05rem">🎀TOPUP ROBUX🎀</b><br>Pembayaran Ringgit Sahaja<br><br>Topup robux via <b>USERNAME</b> sahaja. Pembayaran melalui QR DUITNOW atau QR TOUCH N GO dan segala jenis pembayaran yang support DUITNOW🩷</p>
 <div class="c"><div class="r"><span class="b" id="openb"></span><span class="m">Stock: <b id="stk">${st.stock}</b> Robux</span></div><div style="margin-top:8px">Open - Close : <b id="hrs">${st.openTime?fmt(st.openTime)+" - "+fmt(st.closeTime):"..."}</b></div><div class="m" style="margin-top:4px">Sebarang pertanyaan : Wyn <a href="https://wa.me/601126270494">01126270494</a></div></div>
@@ -133,11 +138,6 @@ const doCheck=async()=>{const q=$("#ck").value.trim(),box=$("#ckr");
  }catch(e){box.innerHTML='<div class="e">'+esc(e.status?e.message:"Gagal semak. Cuba lagi.")+'</div>'}
  $("#ckb").disabled=false};
 $("#ckb").onclick=doCheck;$("#ck").onkeydown=e=>{if(e.key==="Enter")doCheck()};
-const OL=()=>{try{return JSON.parse(localStorage.getItem("wyn_os")||"[]")}catch(e){return []}};
-const OS=a=>{try{localStorage.setItem("wyn_os",JSON.stringify(a.slice(-5)))}catch(e){}};
-const addO=id=>{const a=OL().filter(x=>x!==id);a.push(id);OS(a)};
-const delO=id=>OS(OL().filter(x=>x!==id));
-const tks={};
 {const a=OL();let lo="";try{lo=localStorage.getItem("wyn_o")||""}catch(e){}if(lo&&!a.includes(lo))a.push(lo);a.forEach(track)}
 $("#rs").onclick=async()=>{const v=$("#rv").value.trim(),re=$("#re");re.textContent="";if(!v)return;
  $("#rs").disabled=true;
