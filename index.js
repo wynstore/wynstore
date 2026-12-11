@@ -24,6 +24,7 @@ async function init(db) {
   try { await db.prepare("ALTER TABLE reviews ADD COLUMN name TEXT DEFAULT ''").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN renewed INTEGER DEFAULT 0").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN display TEXT DEFAULT ''").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE promos ADD COLUMN shown INTEGER DEFAULT 0").run(); } catch (e) {}
   inited = true;
 }
 
@@ -212,6 +213,12 @@ export default {
         return json(r.results);
       }
 
+      // Kod promo yang admin tekan "Paparkan" (kod lain kekal tersembunyi tapi masih sah)
+      if (path === "/api/promos" && m === "GET") {
+        const r = await db.prepare("SELECT code, discount FROM promos WHERE shown = 1 AND (expires = '' OR expires >= ?) ORDER BY code").bind(myt().date).all();
+        return json(r.results);
+      }
+
       if (path === "/api/promo" && m === "POST") {
         const r = await checkPromo(db, (await body(req)).code);
         return r.error ? fail(r.error) : json(r);
@@ -340,7 +347,7 @@ export default {
         if (path === "/api/admin/data" && m === "GET") {
           const [cfg, stock, promos, orders, reviews, proofs, sales, noteRow] = await Promise.all([
             getCfg(db), getStock(db),
-            db.prepare("SELECT code, discount, expires FROM promos ORDER BY code").all(),
+            db.prepare("SELECT code, discount, expires, shown FROM promos ORDER BY code").all(),
             db.prepare("SELECT id, username, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
@@ -386,7 +393,13 @@ export default {
           const code = clean(b.code, 40).toUpperCase(), d = +b.discount;
           const exp = /^\d{4}-\d{2}-\d{2}$/.test(b.expires || "") ? b.expires : "";
           if (!code || !(d > 0 && d <= 100)) return fail("Kod / diskaun tak sah");
-          await db.prepare("INSERT OR REPLACE INTO promos (code,discount,expires) VALUES (?,?,?)").bind(code, d, exp).run();
+          await db.prepare("INSERT INTO promos (code,discount,expires) VALUES (?,?,?) ON CONFLICT(code) DO UPDATE SET discount=excluded.discount, expires=excluded.expires").bind(code, d, exp).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/promo-show" && m === "POST") {
+          const b = await body(req);
+          await db.prepare("UPDATE promos SET shown=? WHERE code=?").bind(b.shown ? 1 : 0, clean(b.code, 40).toUpperCase()).run();
           return json({ ok: true });
         }
 
