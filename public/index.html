@@ -74,6 +74,7 @@ app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:15
 <div class="c"><h2>🎀 Amount Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="1" inputmode="numeric" value="10"><button id="pl">+</button></div>
 <div class="m">1 Robux - RM 0.039 / Min 10 robux<br>( Boleh custom ) Contoh : 11 , 125 , 189 , 1001</div><div class="e" id="ae"></div>
 <h2 style="margin-top:12px">🎀 Code Promo</h2><div class="r"><input id="pc" placeholder="Code Promo"><button id="pa">APPLY</button></div><div id="pm" class="m"></div>
+<div id="pshow" class="m"></div>
 <div class="tot" id="tot"></div></div>
 <div class="c"><h2>🎀 Customer Information</h2><input id="un" placeholder="Username @roblox" autocapitalize="off" autocomplete="off"><div id="av" class="m"></div><input id="ph" type="tel" placeholder="Number phone"></div>
 <div class="c"><h2>🎀 Payment</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center"><div><img src="/qr.jpg" alt="QR DuitNow" data-z="/qr.jpg" style="cursor:zoom-in"><div class="m">DuitNow</div></div><div><img src="/qr2.jpg" alt="QR Touch n Go" data-z="/qr2.jpg" style="cursor:zoom-in"><div class="m">Touch 'n Go</div></div></div><div class="m" style="text-align:center;margin-top:6px">Tekan gambar untuk besarkan</div></div>
@@ -104,6 +105,10 @@ $("#pa").onclick=async()=>{const k=$("#pc").value.trim().toUpperCase(),m=$("#pm"
  try{const r=await api("promo","POST",{code:k});disc=+r.discount;code=r.code;m.className="m";m.textContent="Kod digunakan: diskaun "+disc+"%"}
  catch(e){disc=0;code="";m.className="e";m.textContent=e.message}total()};
 total();
+async function loadPromos(){const b=$("#pshow");if(!b)return;try{const L=await api("promos");
+ b.innerHTML=L.length?'🎟️ Kod promo:<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+L.map(x=>`<button class="g" data-pc="${esc(x.code)}" style="padding:6px 12px">${esc(x.code)} • ${+x.discount}%</button>`).join("")+"</div>":"";
+ b.querySelectorAll("[data-pc]").forEach(x=>x.onclick=()=>{$("#pc").value=x.dataset.pc;$("#pa").onclick()})}catch(e){}}
+every(loadPromos,30000);
 let avOK=null,avT=null,avQ=0;
 $("#un").oninput=()=>{clearTimeout(avT);const v=$("#un").value.trim().replace(/^@/,""),box=$("#av");avOK=null;const q=++avQ;
  if(v.length<3){box.innerHTML="";return}
@@ -190,7 +195,7 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
 <div class="c" style="flex:1;margin:12px 0;min-width:0"><h2>🎀 Rekod jualan</h2><div class="tot" id="slrm"></div><div class="m" id="slm"></div><button class="g" id="slr" style="margin-top:8px;padding:6px 14px">Renew</button></div></div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch"><div class="c" style="margin:12px 0;min-width:0"><h2>🎀 Waktu operasi</h2><div class="m">Buka</div><input class="tm" id="o1" type="time" value="${esc(c.open)}"><div class="m">Tutup</div><input class="tm" id="o2" type="time" value="${esc(c.close)}"><label class="r" style="margin:8px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs" style="width:100%">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
 <div class="c" style="margin:12px 0;min-width:0;display:flex;flex-direction:column"><h2>🎀 Catatan</h2><textarea id="nt" placeholder="Tulis catatan..." style="flex:1;height:0;min-height:90px;resize:none">${esc(D.note||"")}</textarea><button id="nts" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="ntm" style="margin-top:6px"></div></div></div>
-<div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}</span><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
+<div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}${p.shown?" • 👁 dipaparkan":""}</span><button class="${p.shown?"g":""}" data-ps="${esc(p.code)}" data-sv="${p.shown?0:1}">${p.shown?"Sembunyi":"Paparkan"}</button><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
 <div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>
 <div class="c"><h2>🎀 Bukti jualan</h2><div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px">${(D.proofs||[]).map(r=>`<div style="flex:0 0 auto;scroll-snap-align:start"><img loading="lazy" src="/api/proof/${r.id}/photo" alt="bukti" style="height:160px;width:auto;max-width:none;display:block">${r.caption?`<div class="m" style="max-width:140px">${esc(r.caption)}</div>`:""}<button class="g" data-xd="${r.id}" style="width:100%;margin-top:4px;padding:6px">Padam</button></div>`).join("")||'<div class="m">Tiada bukti.</div>'}</div><input id="xc" placeholder="Kapsyen (pilihan)"><input id="xf" type="file" accept="image/*" multiple><div class="e" id="xe"></div><button id="xa">Tambah bukti</button></div>
 <div class="c"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class="row r"><span><b style="color:var(--pk)">${stars(r.stars)}</b>${r.name?` <span class="m">${esc(r.name)}</span>`:""} ${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:140px;margin-top:6px">`:""}</span><button class="g" data-rd="${r.id}">Padam</button></div>`).join("")||'<div class="m">Tiada review.</div>'}</div>`;
@@ -205,6 +210,7 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
  $("#nts").onclick=async()=>{const m=$("#ntm"),v=$("#nt").value;m.className="m";m.textContent="Menyimpan...";
   try{await api("admin/note","POST",{text:v});D.note=v;m.textContent="✓ Disimpan"}catch(e){m.className="e";m.textContent="Gagal simpan: "+e.message}};
  $("#pad").onclick=()=>act("admin/promo","POST",{code:$("#pn").value,discount:+$("#pd").value,expires:$("#pe").value});
+ document.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>act("admin/promo-show","POST",{code:b.dataset.ps,shown:+b.dataset.sv===1}));
  document.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>confirm("Padam kod "+b.dataset.pd+"?")&&act("admin/promo/"+encodeURIComponent(b.dataset.pd),"DELETE"));
  $("#xa").onclick=async()=>{const fs=[...$("#xf").files],e=$("#xe"),b=$("#xa"),cap=$("#xc").value;e.textContent="";if(!fs.length)return e.textContent="Pilih gambar dahulu.";b.disabled=true;
   let ok=0;
