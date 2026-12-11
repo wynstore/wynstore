@@ -77,6 +77,7 @@ app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:15
 <div class="m" style="margin-top:10px"><b>🎀 Policy Return</b><br>• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div>
 <label class="r" style="margin-top:8px"><input type="checkbox" id="wk" style="flex:0 0 22px;width:22px"><span>Saya sudah baca &amp; faham</span></label></div>
 <div class="e" id="er"></div><button id="go" style="width:100%;font-size:1.1rem">Place Order</button>
+<button id="nw" class="g" style="width:100%;font-size:1.1rem;margin-top:8px;display:none">Create New Order</button>
 <div id="stt"></div>
 <div class="c"><h2>🎀 Check Your Order Here</h2><div class="m">Masukkan no invois, no phone atau username anda.</div><div class="r" style="margin-top:4px"><input id="ck" placeholder="No invois / No phone / Username" autocapitalize="off" autocomplete="off"><button id="ckb">Check</button></div><div id="ckr"></div></div>
 <div class="c" id="pfc" style="display:none"><h2>🎀 Bukti jualan</h2><div id="pf" style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px"></div><div class="m" style="text-align:center">← geser untuk lihat lagi →</div></div>
@@ -117,8 +118,12 @@ $("#go").onclick=async()=>{const er=$("#er");er.textContent="";const n=tt(),f=$(
  $("#go").disabled=true;
  try{const receipt=await shrink(f);
   const r=await api("order","POST",{username:un,phone:ph,robux:n,promo:code,receipt});
-  try{localStorage.setItem("wyn_o",r.id)}catch(e){}track(r.id);loadState();scrollTo(0,$("#stt").offsetTop)
+  try{localStorage.setItem("wyn_o",r.id)}catch(e){}track(r.id);loadState();
+  addO(r.id);$("#nw").style.display="block";
+  scrollTo(0,$("#stt").offsetTop)
  }catch(x){er.textContent=x.status?x.message:"Gagal hantar order. Cuba lagi.";$("#go").disabled=false}};
+$("#nw").onclick=()=>{$("#amt").value=10;disc=0;code="";$("#pc").value="";$("#pm").textContent="";total();
+ $("#rc").value="";$("#wk").checked=false;$("#er").textContent="";$("#go").disabled=false;$("#nw").style.display="none";scrollTo({top:0,behavior:"smooth"})};
 const CM={Menunggu:"Order anda dalam giliran.",Diproses:"Sedang diproses admin (1 - 10 minit).",Limit:"Akaun anda limit. Sila hubungi admin atau hantar username lain.",Siap:"Robux telah berjaya dihantar 🎀",Ditolak:"Order ditolak. Sila chat admin."};
 const doCheck=async()=>{const q=$("#ck").value.trim(),box=$("#ckr");
  if(q.length<3){box.innerHTML='<div class="e">Masukkan sekurang-kurangnya 3 aksara.</div>';return}
@@ -128,7 +133,12 @@ const doCheck=async()=>{const q=$("#ck").value.trim(),box=$("#ckr");
  }catch(e){box.innerHTML='<div class="e">'+esc(e.status?e.message:"Gagal semak. Cuba lagi.")+'</div>'}
  $("#ckb").disabled=false};
 $("#ckb").onclick=doCheck;$("#ck").onkeydown=e=>{if(e.key==="Enter")doCheck()};
-const last=(()=>{try{return localStorage.getItem("wyn_o")}catch(e){return null}})();if(last)track(last);
+const OL=()=>{try{return JSON.parse(localStorage.getItem("wyn_os")||"[]")}catch(e){return []}};
+const OS=a=>{try{localStorage.setItem("wyn_os",JSON.stringify(a.slice(-5)))}catch(e){}};
+const addO=id=>{const a=OL().filter(x=>x!==id);a.push(id);OS(a)};
+const delO=id=>OS(OL().filter(x=>x!==id));
+const tks={};
+{const a=OL();let lo="";try{lo=localStorage.getItem("wyn_o")||""}catch(e){}if(lo&&!a.includes(lo))a.push(lo);a.forEach(track)}
 $("#rs").onclick=async()=>{const v=$("#rv").value.trim(),re=$("#re");re.textContent="";if(!v)return;
  $("#rs").disabled=true;
  try{const f=$("#rp").files[0];const photo=f?await shrink(f):"";
@@ -148,18 +158,19 @@ async function loadProofs(){try{const L=await api("proofs"),p=$("#pf");if(!p)ret
 every(loadProofs,60000);
 }
 function shrink(f,max,q){max=max||700;q=q||.6;return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",q))};i.onerror=no;i.src=URL.createObjectURL(f)})}
-let tkT=null;
 function track(id){const box=$("#stt");if(!box)return;
- if(tkT)clearInterval(tkT);let lastS="";
+ let card=box.querySelector('[data-id="'+id+'"]');
+ if(!card){card=document.createElement("div");card.className="c";card.dataset.id=id;box.prepend(card)}
+ if(tks[id])clearInterval(tks[id]);let lastS="";
  const msg={Menunggu:"🎀 Terima kasih checkout dengan Wynstore. Order anda sekarang dalam status <em>menunggu</em>.",Diproses:"🎀 Order anda sedang diproses oleh admin. Proses mungkin mengambil masa 1 - 10 menit dan mengikut giliran.",Siap:"🎀 Proses penghantaran robux anda telah siap dan berjaya. Jangan lupa datang lagi dan rating review kita 🤭",Limit:"🎀 Maaf, Account roblox anda sedang limit, sila check kembali limit Robux harian anda. Jika masih limit dan ingin hantar ke account yang lain, sila isi username di bawah.",Ditolak:"🎀 Maaf, order anda ditolak. Sila chat admin untuk keterangan lebih lanjut."};
  const poll=async()=>{try{const o=await api("order/"+id);if(o.status===lastS)return;lastS=o.status;
   const amt=(o.status==="Siap"||o.status==="Ditolak")?` <span class="m">${o.robux} Robux</span>`:"";
-  box.innerHTML=`<div class="c"><h2>🎀 Status order</h2><span class="b">${esc(o.status)}</span>${amt}<div class="m" style="margin-top:6px">No invois: <b>${esc(id.toUpperCase())}</b></div><div style="margin-top:8px">${msg[o.status]||""}</div>${o.status==="Limit"?`<input id="nu" placeholder="Username Roblox (baru)"><div class="e" id="ne"></div><button id="nb" style="width:100%">Hantar username</button>`:""}</div>`;
-  if(o.status==="Limit")$("#nb").onclick=async()=>{const u=$("#nu").value.trim(),ne=$("#ne");ne.textContent="";if(!u)return ne.textContent="Sila isi username.";
-   $("#nb").disabled=true;
-   try{await api("order/"+id+"/username","POST",{username:u});lastS="";poll()}catch(x){ne.textContent=x.message||"Gagal. Cuba lagi.";$("#nb").disabled=false}}
- }catch(e){if(e.status===404){lastS="";box.innerHTML="";try{localStorage.removeItem("wyn_o")}catch(x){}}}};
- poll();tkT=setInterval(poll,8000);timers.push(tkT)}
+  card.innerHTML=`<h2>🎀 Status order</h2><span class="b">${esc(o.status)}</span>${amt}<div class="m" style="margin-top:6px">No invois: <b>${esc(id.toUpperCase())}</b></div><div style="margin-top:8px">${msg[o.status]||""}</div>${o.status==="Limit"?`<input class="nu" placeholder="Username Roblox (baru)"><div class="e ne"></div><button class="nb" style="width:100%">Hantar username</button>`:""}`;
+  if(o.status==="Limit")card.querySelector(".nb").onclick=async()=>{const nb=card.querySelector(".nb"),ne=card.querySelector(".ne"),u=card.querySelector(".nu").value.trim();ne.textContent="";if(!u)return ne.textContent="Sila isi username.";
+   nb.disabled=true;
+   try{await api("order/"+id+"/username","POST",{username:u});lastS="";poll()}catch(x){ne.textContent=x.message||"Gagal. Cuba lagi.";nb.disabled=false}}
+ }catch(e){if(e.status===404){clearInterval(tks[id]);card.remove();delO(id);try{if(localStorage.getItem("wyn_o")===id)localStorage.removeItem("wyn_o")}catch(x){}}}};
+ poll();tks[id]=setInterval(poll,8000);timers.push(tks[id])}
 
 /* ---------- ADMIN ---------- */
 let D,sig="";
