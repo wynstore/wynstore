@@ -126,16 +126,39 @@ async function robloxLookup(name) {
 
 // ---------- Notification Telegram ----------
 // Kalau ada gambar -> sendPhoto (caption = text). Kalau gagal -> sendMessage biasa.
-async function tg(env, text, img) {
+async function tg(env, text, img, buttons) {
   if (!env.BOT_TOKEN || !env.CHAT_ID) return;
   const call = (method, payload) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.CHAT_ID, ...payload }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.CHAT_ID, ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}), ...payload }),
   });
   try {
     if (img) { const r = await call("sendPhoto", { photo: img, caption: text }); if (r.ok) return; }
     await call("sendMessage", { text });
   } catch (e) {}
 }
+
+// Nombor telefon Malaysia -> format wa.me (60xxxxxxxxx)
+function waNumber(phone) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("0")) d = "60" + d.slice(1);
+  else if (d.startsWith("1")) d = "60" + d;
+  return d;
+}
+
+const LIMIT_MSG =
+`Hello Customer👋🏻
+Saya Wyn🥰 Admin dari Wynstore. Account roblox awak sedang limit. Jadi saya tak dapat nak proses robux awak.
+
+Cara check limit robux :
+
+*Garis 3 - setting - robux - transaction history*
+🎀Tengok *robux transfer received*
+🎀Limit acc baru *500 sehari / 1k sebulan*
+🎀Limit acc lama *5k sehari / 10k sebulan*
+🎀Naikkan *Get higher limit* dan *Secure email* . Cara ini hanya berlaku di acc lama sahaja.`;
+
+const waLimitUrl = (phone) => `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(LIMIT_MSG)}`;
 
 async function notifyTelegram(env, o) {
   const text =
@@ -146,7 +169,8 @@ async function notifyTelegram(env, o) {
     `Robux: ${o.robux}\n` +
     `Jumlah: RM ${o.total.toFixed(2)}` +
     (o.code ? `\nPromo: ${o.code}` : "");
-  await tg(env, text, o.avatar && o.avatar.img);
+  const buttons = [[{ text: "💬 WhatsApp: Akaun Limit", url: waLimitUrl(o.phone) }]];
+  await tg(env, text, o.avatar && o.avatar.img, buttons);
 }
 
 async function notifyText(env, text, img) { await tg(env, text, img); }
