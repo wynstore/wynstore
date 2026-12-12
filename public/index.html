@@ -52,11 +52,11 @@ async function api(p,method,data){
 
 const fmt=s=>{const m=/^(\d\d):(\d\d)$/.exec(s||"");if(!m)return s||"";let h=+m[1];const ap=h>=12?"pm":"am";h=h%12||12;return m[2]==="00"?h+ap:h+"."+m[2]+ap};
 function zoom(src){const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px";o.innerHTML='<img src="'+src+'" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:12px">';o.onclick=()=>o.remove();document.body.appendChild(o)}
-let st={open:false,openTime:"",closeTime:"",stock:0},timers=[];
+let st={open:false,openTime:"",closeTime:"",always:false,stock:0},timers=[];
 const every=(f,ms)=>{f();timers.push(setInterval(f,ms))};
 const stopAll=()=>{timers.forEach(clearInterval);timers=[]};
 
-function live(){const o=$("#openb");if(o)o.textContent=st.open?"Store : Open":"Store : Closed";const s=$("#stk");if(s)s.textContent=st.stock;const t=$("#hrs");if(t&&st.openTime)t.textContent=fmt(st.openTime)+" - "+fmt(st.closeTime)}
+function live(){const o=$("#openb");if(o)o.textContent=st.open?"Store : Open":"Store : Closed";const s=$("#stk");if(s)s.textContent=st.stock;const t=$("#hrs");if(t&&st.openTime)t.textContent=st.always?"24 jam":fmt(st.openTime)+" - "+fmt(st.closeTime);const h=$("#h24");if(h)h.style.display=st.always?"block":"none"}
 async function loadState(){try{st=await api("state");live()}catch(e){}}
 
 addEventListener("hashchange",route);
@@ -70,7 +70,7 @@ const delO=id=>OS(OL().filter(x=>x!==id));
 const tks={};
 function shop(){
 app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)"><h1>WynStore</h1><p style="text-align:center;margin:0" class="m"><b style="font-size:1.05rem">🎀TOPUP ROBUX🎀</b><br>Pembayaran Ringgit Sahaja<br><br>Topup robux via <b>USERNAME</b> sahaja. Pembayaran melalui QR DUITNOW atau QR TOUCH N GO dan segala jenis pembayaran yang support DUITNOW🩷</p>
-<div class="c"><div class="r"><span class="b" id="openb"></span><span class="m">Stock: <b id="stk">${st.stock}</b> Robux</span></div><div style="margin-top:8px">Open - Close : <b id="hrs">${st.openTime?fmt(st.openTime)+" - "+fmt(st.closeTime):"..."}</b></div><div class="m" style="margin-top:4px">Sebarang pertanyaan : Wyn <a href="https://wa.me/601126270494">01126270494</a></div></div>
+<div class="c"><div class="r"><span class="b" id="openb"></span><span class="m">Stock: <b id="stk">${st.stock}</b> Robux</span></div><div style="margin-top:8px">Open - Close : <b id="hrs">${st.openTime?fmt(st.openTime)+" - "+fmt(st.closeTime):"..."}</b></div><div class="m" id="h24" style="display:none;margin-top:6px">Store akan open 24 jam tapi sekiranya anda place order diatas jam 2am. Order anda akan diproses besok pagi.</div><div class="m" style="margin-top:4px">Sebarang pertanyaan : Wyn <a href="https://wa.me/601126270494">01126270494</a></div></div>
 <div class="c"><h2>🎀 Amount Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="1" inputmode="numeric" value="10"><button id="pl">+</button></div>
 <div class="m">1 Robux - RM 0.039 / Min 10 robux<br>( Boleh custom ) Contoh : 11 , 125 , 189 , 1001</div><div class="e" id="ae"></div>
 <h2 style="margin-top:12px">🎀 Code Promo</h2><div class="r"><input id="pc" placeholder="Code Promo"><button id="pa">APPLY</button></div><div id="pm" class="m"></div>
@@ -193,7 +193,7 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
  app.innerHTML=`<h1>Admin</h1><div class="r"><button class="g" id="lo">Log keluar</button></div>
 <div style="display:flex;gap:10px;align-items:stretch"><div class="c" style="flex:1.2;margin:12px 0;min-width:0"><h2>🎀 Stok Robux</h2><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks" style="width:100%;margin-top:4px">Simpan</button></div>
 <div class="c" style="flex:1;margin:12px 0;min-width:0"><h2>🎀 Rekod jualan</h2><div class="tot" id="slrm"></div><div class="m" id="slm"></div><button class="g" id="slr" style="margin-top:8px;padding:6px 14px">Renew</button></div></div>
-<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch"><div class="c" style="margin:12px 0;min-width:0"><h2>🎀 Waktu operasi</h2><div class="m">Buka</div><input class="tm" id="o1" type="time" value="${esc(c.open)}"><div class="m">Tutup</div><input class="tm" id="o2" type="time" value="${esc(c.close)}"><label class="r" style="margin:8px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><button id="cs" style="width:100%">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch"><div class="c" style="margin:12px 0;min-width:0"><h2>🎀 Waktu operasi</h2><div class="m">Buka</div><input class="tm" id="o1" type="time" value="${esc(c.open)}"><div class="m">Tutup</div><input class="tm" id="o2" type="time" value="${esc(c.close)}"><label class="r" style="margin:8px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><label class="r" style="margin:8px 0"><input type="checkbox" id="al" style="flex:0 0 22px;width:22px" ${c.always?"checked":""}><span>Open 24 jam</span></label><button id="cs" style="width:100%">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
 <div class="c" style="margin:12px 0;min-width:0;display:flex;flex-direction:column"><h2>🎀 Catatan</h2><textarea id="nt" placeholder="Tulis catatan..." style="flex:1;height:0;min-height:90px;resize:none">${esc(D.note||"")}</textarea><button id="nts" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="ntm" style="margin-top:6px"></div></div></div>
 <div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}${p.shown?" • 👁 dipaparkan":""}</span><button class="${p.shown?"g":""}" data-ps="${esc(p.code)}" data-sv="${p.shown?0:1}">${p.shown?"Sembunyi":"Paparkan"}</button><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
 <div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>
@@ -203,7 +203,7 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
  $("#lo").onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}stopAll();login()};
  $("#sks").onclick=()=>act("admin/stock","POST",{left:+$("#sk").value});
  const saveCfg=async()=>{const m=$("#cm");if(!$("#o1").value||!$("#o2").value)return;m.className="m";m.textContent="Menyimpan...";
-  try{await api("admin/config","POST",{open:$("#o1").value,close:$("#o2").value,closed:$("#cl").checked});D=await api("admin/data");const k=D.config;m.textContent="✓ Disimpan: "+k.open+" – "+k.close+(k.closed?" (ditutup paksa)":"")}
+  try{await api("admin/config","POST",{open:$("#o1").value,close:$("#o2").value,closed:$("#cl").checked,always:$("#al").checked});D=await api("admin/data");const k=D.config;m.textContent="✓ Disimpan: "+(k.always?"Open 24 jam":k.open+" – "+k.close)+(k.closed?" (ditutup paksa)":"")}
   catch(e){m.className="e";m.textContent="Gagal simpan: "+e.message}};
  $("#cs").onclick=saveCfg;["o1","o2","cl"].forEach(i=>$("#"+i).onchange=saveCfg);
  $("#slr").onclick=()=>confirm("Renew rekod jualan jadi RM 0? Order tak dipadam.")&&act("admin/sales/renew","POST");
