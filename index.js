@@ -3,7 +3,7 @@
 
 // RM 0.39 / 10 Robux = RM 0.039 / Robux (dibundar ke sen)
 const STATUSES = ["Menunggu", "Diproses", "Limit", "Siap", "Ditolak"];
-const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false };
+const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false, always: false };
 const enc = new TextEncoder();
 
 let inited = false;
@@ -52,6 +52,7 @@ async function getCfg(db) {
 const getStock = async (db) => +(await db.prepare("SELECT v FROM kv WHERE k='stock'").first()).v || 0;
 function isOpen(cfg) {
   if (cfg.closed) return false;
+  if (cfg.always) return true; // Open 24 jam
   const m = myt().min;
   const o = toMin(cfg.open), c = toMin(cfg.close);
   if (o === c) return true; // sama = 24 jam
@@ -190,7 +191,7 @@ export default {
       // ===== Public =====
       if (path === "/api/state" && m === "GET") {
         const cfg = await getCfg(db);
-        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, stock: await getStock(db) });
+        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db) });
       }
 
       if (path === "/api/avatar" && m === "GET") {
@@ -383,6 +384,7 @@ export default {
             open: validTime(b.open) ? b.open : cur.open,
             close: validTime(b.close) ? b.close : cur.close,
             closed: !!b.closed,
+            always: !!b.always,
           };
           await db.prepare("UPDATE kv SET v=? WHERE k='config'").bind(JSON.stringify(cfg)).run();
           return json({ ok: true });
