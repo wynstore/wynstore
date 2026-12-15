@@ -1,212 +1,470 @@
-const $=s=>document.querySelector(s),app=$("#app");
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const rm=n=>"RM "+Number(n).toFixed(2);
-const SS=s=>s==="Menunggu"?"Diproses":s;
-const price=n=>Math.round(n*39/10)/100;
-const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
-const isAdmin=()=>location.hash==="#admin";
-const TK="wyn_admin";
-const tok=()=>{try{return localStorage.getItem(TK)||""}catch(e){return ""}};
+// WynStore API - Cloudflare Worker + D1
+// Laman web dihidang terus dari Worker ni. Gambar (logo/qr) dari folder public/ via ASSETS.
 
-async function api(p,method,data){
- const h={"content-type":"application/json"},t=tok();if(t)h.authorization="Bearer "+t;
- const r=await fetch("/api/"+p,{method:method||"GET",headers:h,body:data?JSON.stringify(data):undefined});
- let j={};try{j=await r.json()}catch(e){}
- if(!r.ok)throw Object.assign(new Error(j.error||"Ralat"),{status:r.status});
- return j}
+// RM 0.39 / 10 Robux = RM 0.039 / Robux (dibundar ke sen)
+const STATUSES = ["Menunggu", "Diproses", "Limit", "Siap", "Ditolak"];
+const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false, always: false };
+const enc = new TextEncoder();
 
-const fmt=s=>{const m=/^(\d\d):(\d\d)$/.exec(s||"");if(!m)return s||"";let h=+m[1];const ap=h>=12?"pm":"am";h=h%12||12;return m[2]==="00"?h+ap:h+"."+m[2]+ap};
-function zoom(src){const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px";o.innerHTML='<img src="'+src+'" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:12px">';o.onclick=()=>o.remove();document.body.appendChild(o)}
-let st={open:false,openTime:"",closeTime:"",always:false,stock:0},timers=[];
-const every=(f,ms)=>{f();timers.push(setInterval(f,ms))};
-const stopAll=()=>{timers.forEach(clearInterval);timers=[]};
+// Laman web (index.html) disimpan dalam Worker ni sekali
+const PAGE = "<!DOCTYPE html>\n<html lang=\"ms\"><head><meta charset=\"utf-8\"><title>WynStore</title>\n<meta name=\"description\" content=\"WynStore - kedai (Robux) Malaysia. Bayar guna QR DuitNow.\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"WynStore\">\n<meta property=\"og:title\" content=\"WynStore 🎀 Kedai Robux Malaysia\">\n<meta property=\"og:description\" content=\"Fast process, trusted seller, safe &amp; legal. Bayar guna QR DuitNow.\">\n<meta property=\"og:url\" content=\"https://storewyn.wynstores0.workers.dev/\">\n<meta property=\"og:image\" content=\"https://storewyn.wynstores0.workers.dev/logo.jpg\">\n<meta property=\"og:image:type\" content=\"image/jpeg\">\n<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"twitter:image\" content=\"https://storewyn.wynstores0.workers.dev/logo.jpg\">\n<style>\n:root{--bg:#fbe9df;--card:#fff6f2;--ink:#5a3330;--pk:#e8628f;--pk2:#f9c6d4;--ln:#efc9c0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}\n@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1a1c;--card:#3a2326;--ink:#fbe3dc;--pk:#f07ba2;--pk2:#5a2f3b;--ln:#5a3a3e}}\n:root[data-theme=dark]{--bg:#2b1a1c;--card:#3a2326;--ink:#fbe3dc;--pk:#f07ba2;--pk2:#5a2f3b;--ln:#5a3a3e}\n*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}\nbody{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;background-color:var(--bg)}\nmain{max-width:520px;margin:auto;padding:16px}\nh1{font-family:Georgia,serif;font-style:italic;text-align:center;color:var(--pk);margin:8px 0;font-size:2.2rem}\nh2{font-size:1.05rem;margin:0 0 8px}\n.c{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:14px;margin:12px 0}\ninput,textarea{width:100%;padding:10px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:inherit;margin:4px 0}\nbutton{background:var(--pk);color:#fff;border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}\nbutton.g{background:var(--pk2);color:var(--ink)}button:disabled{opacity:.5}\n.r{display:flex;gap:8px;align-items:center}.r>*{flex:1}.r>button{flex:0 0 auto}\n.b{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--pk2);font-size:.85rem}\n.tot{font-size:1.4rem;font-weight:700;color:var(--pk)}.m{font-size:.85rem;opacity:.8}.e{color:#d33;font-size:.9rem}\nimg{max-width:100%;border-radius:12px}.row{border-top:1px dashed var(--ln);padding:8px 0}\na{color:var(--pk)}\ndetails.q{border-top:1px dashed var(--ln);padding:8px 0}details.q:first-of-type{border-top:0}details.q summary{cursor:pointer;font-weight:600;list-style-position:inside}details.q .m{margin-top:6px;padding-left:4px}\ninput.tm{display:block;width:100%;max-width:100%;min-width:0;height:38px;padding:4px 8px;font-size:.95rem;text-align:center;-webkit-appearance:none;appearance:none}\n </style>\n</head><body><main id=\"app\"></main>\n<script>\nconst $=s=>document.querySelector(s),app=$(\"#app\");\nconst esc=s=>String(s??\"\").replace(/[&<>\"']/g,c=>({\"&\":\"&amp;\",\"<\":\"&lt;\",\">\":\"&gt;\",'\"':\"&quot;\",\"'\":\"&#39;\"}[c]));\nconst rm=n=>\"RM \"+Number(n).toFixed(2);\nconst SS=s=>s===\"Menunggu\"?\"Diproses\":s;\nconst price=n=>Math.round(n*39/10)/100;\nconst stars=n=>\"★\".repeat(n)+\"☆\".repeat(5-n);\nconst isAdmin=()=>location.hash===\"#admin\";\nconst TK=\"wyn_admin\";\nconst tok=()=>{try{return localStorage.getItem(TK)||\"\"}catch(e){return \"\"}};\n\nasync function api(p,method,data){\n const h={\"content-type\":\"application/json\"},t=tok();if(t)h.authorization=\"Bearer \"+t;\n const r=await fetch(\"/api/\"+p,{method:method||\"GET\",headers:h,body:data?JSON.stringify(data):undefined});\n let j={};try{j=await r.json()}catch(e){}\n if(!r.ok)throw Object.assign(new Error(j.error||\"Ralat\"),{status:r.status});\n return j}\n\nconst fmt=s=>{const m=/^(\\d\\d):(\\d\\d)$/.exec(s||\"\");if(!m)return s||\"\";let h=+m[1];const ap=h>=12?\"pm\":\"am\";h=h%12||12;return m[2]===\"00\"?h+ap:h+\".\"+m[2]+ap};\nfunction zoom(src){const o=document.createElement(\"div\");o.style.cssText=\"position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px\";o.innerHTML='<img src=\"'+src+'\" style=\"max-width:100%;max-height:100%;object-fit:contain;border-radius:12px\">';o.onclick=()=>o.remove();document.body.appendChild(o)}\nlet st={open:false,openTime:\"\",closeTime:\"\",always:false,stock:0},timers=[];\nconst every=(f,ms)=>{f();timers.push(setInterval(f,ms))};\nconst stopAll=()=>{timers.forEach(clearInterval);timers=[]};\n\nfunction live(){const o=$(\"#openb\");if(o)o.textContent=st.open?\"Store : Open\":\"Store : Closed\";const s=$(\"#stk\");if(s)s.textContent=st.stock;const t=$(\"#hrs\");if(t&&st.openTime)t.textContent=st.always?\"24 jam\":fmt(st.openTime)+\" - \"+fmt(st.closeTime);const h=$(\"#h24\");if(h)h.style.display=st.always?\"block\":\"none\"}\nasync function loadState(){try{st=await api(\"state\");live()}catch(e){}}\n\naddEventListener(\"hashchange\",route);\nfunction route(){stopAll();isAdmin()?admin():shop()}\n\n/* ---------- CUSTOMER ---------- */\nconst OL=()=>{try{return JSON.parse(localStorage.getItem(\"wyn_os\")||\"[]\")}catch(e){return []}};\nconst OS=a=>{try{localStorage.setItem(\"wyn_os\",JSON.stringify(a.slice(-5)))}catch(e){}};\nconst addO=id=>{const a=OL().filter(x=>x!==id);a.push(id);OS(a)};\nconst delO=id=>OS(OL().filter(x=>x!==id));\nconst tks={};\n\n/* Popup peringatan lepas waktu pembelian (waktu Malaysia) */\nlet nShown=0;\nconst NIGHT_END=7; // popup keluar dari 12 malam sampai sebelum jam 7 pagi\nconst isNight=()=>+new Intl.DateTimeFormat(\"en-GB\",{timeZone:\"Asia/Kuala_Lumpur\",hour:\"2-digit\",hourCycle:\"h23\"}).format(new Date())<NIGHT_END;\nfunction notice(){const o=document.createElement(\"div\");\n o.style.cssText=\"position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:center;justify-content:center;padding:20px\";\n o.innerHTML='<div class=\"c\" style=\"max-width:380px;text-align:center;margin:0\"><h2 style=\"font-size:1.2rem;color:var(--pk)\">Sekadar Pemberitahuan 💢</h2><div>Jika anda place order diatas waktu jam 12 malam, order anda akan diproses besok pagi.<br><br>Terima kasih dan selamat malam 🌚</div><button style=\"width:100%;margin-top:12px\">Faham</button></div>';\n o.querySelector(\"button\").onclick=()=>o.remove();document.body.appendChild(o)}\n\nfunction shop(){\napp.innerHTML=`<img src=\"/logo.jpg\" alt=\"WynStore\" style=\"display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)\"><h1>WynStore</h1><p style=\"text-align:center;margin:0\" class=\"m\"><b style=\"font-size:1.05rem\">🎀TOPUP ROBUX🎀</b><br>Pembayaran Ringgit Sahaja<br><br>Topup robux via <b>USERNAME</b> sahaja. Pembayaran melalui QR DUITNOW atau QR TOUCH N GO dan segala jenis pembayaran yang support DUITNOW🩷</p>\n<div class=\"c\"><div class=\"r\"><span class=\"b\" id=\"openb\"></span><span class=\"m\">Stock: <b id=\"stk\">${st.stock}</b> Robux</span></div><div style=\"margin-top:8px\">Open - Close : <b id=\"hrs\">${st.openTime?fmt(st.openTime)+\" - \"+fmt(st.closeTime):\"...\"}</b></div><div class=\"m\" id=\"h24\" style=\"display:none;margin-top:6px\">Store akan open 24 jam tapi sekiranya anda place order diatas jam 12 malam. Order anda akan diproses besok pagi.</div><div class=\"m\" style=\"margin-top:4px\">Sebarang pertanyaan : Wyn <a href=\"https://wa.me/601126270494\">01126270494</a></div></div>\n<div class=\"c\"><h2>🎀 Amount Robux</h2><div class=\"r\"><button class=\"g\" id=\"mn\">−</button><input id=\"amt\" type=\"number\" min=\"10\" step=\"1\" inputmode=\"numeric\" value=\"10\"><button id=\"pl\">+</button></div>\n<div class=\"m\">1 Robux - RM 0.039 / Min 10 robux<br>( Boleh custom ) Contoh : 11 , 125 , 189 , 1001</div><div class=\"e\" id=\"ae\"></div>\n<h2 style=\"margin-top:12px\">🎀 Code Promo</h2><div class=\"r\"><input id=\"pc\" placeholder=\"Code Promo\"><button id=\"pa\">APPLY</button></div><div id=\"pm\" class=\"m\"></div>\n<div id=\"pshow\" class=\"m\"></div>\n<div class=\"tot\" id=\"tot\"></div></div>\n<div class=\"c\"><h2>🎀 Customer Information</h2><input id=\"un\" placeholder=\"Username @roblox\" autocapitalize=\"off\" autocomplete=\"off\"><div id=\"av\" class=\"m\"></div><input id=\"ph\" type=\"tel\" placeholder=\"Number phone\"></div>\n<div class=\"c\"><h2>🎀 Payment</h2><div style=\"display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center\"><div><img src=\"/qr.jpg\" alt=\"QR DuitNow\" data-z=\"/qr.jpg\" style=\"cursor:zoom-in\"><div class=\"m\">DuitNow</div></div><div><img src=\"/qr2.jpg\" alt=\"QR Touch n Go\" data-z=\"/qr2.jpg\" style=\"cursor:zoom-in\"><div class=\"m\">Touch 'n Go</div></div></div><div class=\"m\" style=\"text-align:center;margin-top:6px\">Tekan gambar untuk besarkan</div></div>\n<div class=\"c\"><h2>🎀 Receipt Payment</h2><input id=\"rc\" type=\"file\" accept=\"image/*\"><div class=\"m\">Wajib upload resit untuk elak penipuan.</div></div>\n<div class=\"c\"><h2>🎀 Warning dan Policy Return</h2><div class=\"m\">Sila baca sebelum membuat sebarang pembayaran 😊 Jika anda tidak membaca dan terus bayar itu tanda anda setuju dengan syarat kami.<br><br>• Sudah verfikasi wajah dan umur<br>• Semak transfer limit<br>• Acc select / kids harus ada parental control untuk terima robux anda.<br>• Jika anda beli lebih dari 500R, sila check limit Robux anda dahulu. Kami tidak akan dapat memproses jika akaun anda dalam keadaan limit.</div>\n<div class=\"m\" style=\"margin-top:10px\"><b>🎀 Policy Return</b><br>• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div>\n<label class=\"r\" style=\"margin-top:8px\"><input type=\"checkbox\" id=\"wk\" style=\"flex:0 0 22px;width:22px\"><span>Saya sudah baca &amp; faham</span></label></div>\n<div class=\"e\" id=\"er\"></div><button id=\"go\" style=\"width:100%;font-size:1.1rem\">Place Order</button>\n<button id=\"nw\" class=\"g\" style=\"width:100%;font-size:1.1rem;margin-top:8px;display:none\">Create New Order</button>\n<div id=\"stt\"></div>\n<div class=\"c\"><h2>🎀 Check Your Order Here</h2><div class=\"m\">Masukkan no invois, no phone atau username anda.</div><div class=\"r\" style=\"margin-top:4px\"><input id=\"ck\" placeholder=\"No invois / No phone / Username\" autocapitalize=\"off\" autocomplete=\"off\"><button id=\"ckb\">Check</button></div><div id=\"ckr\"></div></div>\n<div class=\"c\" id=\"pfc\" style=\"display:none\"><h2>🎀 Bukti jualan</h2><div id=\"pf\" style=\"display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px\"></div><div class=\"m\" style=\"text-align:center\">← geser untuk lihat lagi →</div></div>\n<div class=\"c\"><h2>🎀 Rating &amp; review</h2><div class=\"r\"><input id=\"rt\" type=\"number\" min=\"1\" max=\"5\" value=\"5\"><span class=\"m\">Stars ⭐️ (1-5)</span></div><textarea id=\"rv\" rows=\"2\" placeholder=\"Tulis review\"></textarea><input id=\"rp\" type=\"file\" accept=\"image/*\"><div class=\"m\">Gambar review (pilihan)</div><div class=\"e\" id=\"re\"></div><button id=\"rs\">Hantar review</button><div id=\"rsum\" class=\"m\"></div><div id=\"rl\"></div></div>\n<div class=\"c\"><h2>🎀 Quick Question</h2>\n<details class=\"q\"><summary>Adakah anda perlukan kata laluan saya?</summary><div class=\"m\">Kami tidak memerlukan kata laluan anda. Proses kami hanya untuk pembelian via username sahaja.</div></details>\n<details class=\"q\"><summary>Kenapa Pengesahan 2 Langkah mesti dihidupkan?</summary><div class=\"m\">Ia melindungi akaun anda, dan penjual memerlukannya untuk menghantar. Roblox juga mengehadkan jumlah Robux yang boleh diterima setiap hari dan bulan.</div></details>\n<details class=\"q\"><summary>Akaun saya bawah 16 tahun. Boleh saya tambah nilai?</summary><div class=\"m\">Boleh, tetapi sesetengah akaun bawah 16 tahun perlu Kawalan Ibu Bapa dipautkan kepada ibu bapa sebelum boleh menerima Robux.</div></details>\n<details class=\"q\"><summary>Bagaimana jika Robux saya tidak sampai?</summary><div class=\"m\">Screenshot robux transfer anda dan sila laporkan ke admin dalam masa 24jam, anda akan dibayar balik jika ia tidak dapat dihantar.</div></details>\n<details class=\"q\"><summary>Bagaimana saya semak pesanan saya?</summary><div class=\"m\">Masukkan nombor invois, nama pengguna Roblox atau nombor WhatsApp anda.</div></details></div>\n<p class=\"m\" style=\"text-align:center\">Terima kasih kerana menyokong dan percaya WynStore! 🎀</p>`;\ndocument.querySelectorAll(\"[data-z]\").forEach(i=>i.onclick=()=>zoom(i.dataset.z));\nlive();\nevery(async()=>{await loadState();if(!nShown&&st.open&&st.always&&isNight()){nShown=1;notice()}},10000);\nconst A=$(\"#amt\"),tt=()=>{const n=+A.value;const ok=Number.isInteger(n)&&n>=10;$(\"#ae\").textContent=ok?\"\":\"Minimum 10 Robux (nombor bulat sahaja)\";return ok?n:0};\nlet disc=0,code=\"\";\nconst total=()=>{const n=tt();const p=price(n)*(1-disc/100);$(\"#tot\").textContent=\"Jumlah: \"+rm(n?Math.round(p*100)/100:0);return Math.round(p*100)/100};\nA.oninput=total;$(\"#mn\").onclick=()=>{A.value=Math.max(10,Math.floor(+A.value||0)-10);total()};$(\"#pl\").onclick=()=>{A.value=Math.floor(+A.value||0)+10;total()};\n$(\"#pa\").onclick=async()=>{const k=$(\"#pc\").value.trim().toUpperCase(),m=$(\"#pm\");if(!k)return;\n try{const r=await api(\"promo\",\"POST\",{code:k});disc=+r.discount;code=r.code;m.className=\"m\";m.textContent=\"Kod digunakan: diskaun \"+disc+\"%\"}\n catch(e){disc=0;code=\"\";m.className=\"e\";m.textContent=e.message}total()};\ntotal();\nasync function loadPromos(){const b=$(\"#pshow\");if(!b)return;try{const L=await api(\"promos\");\n b.innerHTML=L.length?'🎟️ Kod promo:<div style=\"display:flex;flex-wrap:wrap;gap:6px;margin-top:6px\">'+L.map(x=>`<button class=\"g\" data-pc=\"${esc(x.code)}\" style=\"padding:6px 12px\">${esc(x.code)} • ${+x.discount}%</button>`).join(\"\")+\"</div>\":\"\";\n b.querySelectorAll(\"[data-pc]\").forEach(x=>x.onclick=()=>{$(\"#pc\").value=x.dataset.pc;$(\"#pa\").onclick()})}catch(e){}}\nevery(loadPromos,30000);\nlet avOK=null,avT=null,avQ=0;\n$(\"#un\").oninput=()=>{clearTimeout(avT);const v=$(\"#un\").value.trim().replace(/^@/,\"\"),box=$(\"#av\");avOK=null;const q=++avQ;\n if(v.length<3){box.innerHTML=\"\";return}\n box.textContent=\"Mencari akaun...\";\n avT=setTimeout(async()=>{try{const r=await api(\"avatar?u=\"+encodeURIComponent(v));if(q!==avQ)return;\n  if(r.found){avOK=true;box.innerHTML=`<div class=\"r\" style=\"gap:10px;justify-content:flex-start;margin-top:4px\"><img src=\"${esc(r.img)}\" alt=\"avatar\" style=\"width:64px;height:64px;flex:0 0 64px;border-radius:50%;object-fit:cover\"><div><b>${esc(r.displayName)}</b><br><span class=\"m\">@${esc(r.name)} ✓ Pastikan ini akaun anda</span></div></div>`}\n  else{avOK=false;box.innerHTML='<span class=\"e\">Username tidak dijumpai.</span>'}\n }catch(e){if(q!==avQ)return;avOK=null;box.innerHTML='<span class=\"m\">Tak dapat semak avatar sekarang.</span>'}},500)};\n$(\"#go\").onclick=async()=>{const er=$(\"#er\");er.textContent=\"\";const n=tt(),f=$(\"#rc\").files[0];\n const un=$(\"#un\").value.trim(),ph=$(\"#ph\").value.trim();\n if(!st.open)return er.textContent=\"Maaf, kedai sedang tutup.\";\n if(!n||!un||!ph)return er.textContent=\"Sila lengkapkan jumlah & maklumat.\";\n if(avOK===false)return er.textContent=\"Username Roblox tidak dijumpai. Sila semak ejaan.\";\n if(n>st.stock)return er.textContent=\"Stok tidak cukup.\";\n if(!f)return er.textContent=\"Sila upload resit bayaran.\";\n if(!$(\"#wk\").checked)return er.textContent=\"Sila tick warning dahulu.\";\n $(\"#go\").disabled=true;\n try{const receipt=await shrink(f);\n  const r=await api(\"order\",\"POST\",{username:un,phone:ph,robux:n,promo:code,receipt});\n  try{localStorage.setItem(\"wyn_o\",r.id)}catch(e){}track(r.id);loadState();\n  addO(r.id);$(\"#nw\").style.display=\"block\";\n  scrollTo(0,$(\"#stt\").offsetTop)\n }catch(x){er.textContent=x.status?x.message:\"Gagal hantar order. Cuba lagi.\";$(\"#go\").disabled=false}};\n$(\"#nw\").onclick=()=>{$(\"#amt\").value=10;disc=0;code=\"\";$(\"#pc\").value=\"\";$(\"#pm\").textContent=\"\";total();\n $(\"#rc\").value=\"\";$(\"#wk\").checked=false;$(\"#er\").textContent=\"\";$(\"#go\").disabled=false;$(\"#nw\").style.display=\"none\";scrollTo({top:0,behavior:\"smooth\"})};\nconst CM={Menunggu:\"Sedang diproses admin (1 - 10 minit).\",Diproses:\"Sedang diproses admin (1 - 10 minit).\",Limit:\"Akaun anda limit. Sila hubungi admin atau hantar username lain.\",Siap:\"Robux telah berjaya dihantar 🎀\",Ditolak:\"Order ditolak. Sila chat admin.\"};\nconst doCheck=async()=>{const q=$(\"#ck\").value.trim(),box=$(\"#ckr\");\n if(q.length<3){box.innerHTML='<div class=\"e\">Masukkan sekurang-kurangnya 3 aksara.</div>';return}\n $(\"#ckb\").disabled=true;box.innerHTML='<div class=\"m\">Mencari...</div>';\n try{const L=(await api(\"lookup?q=\"+encodeURIComponent(q))).map(o=>({...o,status:SS(o.status)}));\n  box.innerHTML=L.length?L.map(o=>`<div class=\"row\"><b>${esc(o.id.toUpperCase())}</b> <span class=\"b\">${esc(o.status)}</span><div class=\"m\">${o.robux} Robux • ${new Date(o.ts).toLocaleString(\"ms-MY\",{timeZone:\"Asia/Kuala_Lumpur\",dateStyle:\"medium\",timeStyle:\"short\"})}</div><div class=\"m\">${esc(CM[o.status]||\"\")}</div></div>`).join(\"\"):'<div class=\"e\" style=\"margin-top:6px\">Tiada order dijumpai. Semak semula no invois / no phone / username.</div>'\n }catch(e){box.innerHTML='<div class=\"e\">'+esc(e.status?e.message:\"Gagal semak. Cuba lagi.\")+'</div>'}\n $(\"#ckb\").disabled=false};\n$(\"#ckb\").onclick=doCheck;$(\"#ck\").onkeydown=e=>{if(e.key===\"Enter\")doCheck()};\n{const a=OL();let lo=\"\";try{lo=localStorage.getItem(\"wyn_o\")||\"\"}catch(e){}if(lo&&!a.includes(lo))a.push(lo);a.forEach(track)}\n$(\"#rs\").onclick=async()=>{const v=$(\"#rv\").value.trim(),re=$(\"#re\");re.textContent=\"\";if(!v)return;\n $(\"#rs\").disabled=true;\n try{const f=$(\"#rp\").files[0];const photo=f?await shrink(f):\"\";\n  let oid=\"\";try{oid=localStorage.getItem(\"wyn_o\")||\"\"}catch(x){}\n  await api(\"reviews\",\"POST\",{stars:+$(\"#rt\").value||5,text:v,photo,order:oid});\n  $(\"#rv\").value=\"\";$(\"#rp\").value=\"\";loadReviews()\n }catch(e){re.textContent=e.status?e.message:\"Gagal hantar review. Cuba lagi.\"}\n $(\"#rs\").disabled=false};\nasync function loadRating(){try{const r=await api(\"rating\"),z=$(\"#rsum\");if(z)z.textContent=r.count?(\"⭐ \"+r.avg+\" / 5 • \"+r.count+\" review\"):\"Belum ada review\"}catch(x){}}\nlet rvAll=false,rvL=[];\nfunction drawReviews(){const l=$(\"#rl\");if(!l)return;const V=rvAll?rvL:rvL.slice(0,3);\n l.innerHTML=V.map(r=>`<div class=\"row\"><b style=\"color:var(--pk)\">${stars(r.stars)}</b>${r.name?` <span class=\"m\">${esc(r.name)}</span>`:\"\"}<br>${esc(r.text)}${r.hasPhoto?`<br><img loading=\"lazy\" src=\"/api/review/${r.id}/photo\" alt=\"gambar review\" style=\"max-width:200px;margin-top:6px\">`:\"\"}</div>`).join(\"\")+(rvL.length>3?`<button class=\"g\" id=\"rvt\" style=\"width:100%;margin-top:8px\">${rvAll?\"Tutup ▲\":\"Lihat semua review (\"+rvL.length+\") ▼\"}</button>`:\"\");\n const t=$(\"#rvt\");if(t)t.onclick=()=>{rvAll=!rvAll;drawReviews()}}\nasync function loadReviews(){loadRating();try{rvL=await api(\"reviews\");drawReviews()}catch(e){}}\nevery(loadReviews,20000);\nasync function loadProofs(){try{const L=await api(\"proofs\"),p=$(\"#pf\");if(!p)return;$(\"#pfc\").style.display=L.length?\"\":\"none\";p.innerHTML=L.map(r=>`<a href=\"/api/proof/${r.id}/photo\" target=\"_blank\" style=\"flex:0 0 auto;scroll-snap-align:start;text-decoration:none;color:inherit\"><img loading=\"lazy\" src=\"/api/proof/${r.id}/photo\" alt=\"bukti jualan\" style=\"height:300px;width:auto;max-width:none;display:block\">${r.caption?`<div class=\"m\" style=\"max-width:220px\">${esc(r.caption)}</div>`:\"\"}</a>`).join(\"\")}catch(e){}}\nevery(loadProofs,60000);\n}\nfunction shrink(f,max,q){max=max||700;q=q||.6;return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement(\"canvas\");c.width=i.width*s;c.height=i.height*s;c.getContext(\"2d\").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL(\"image/jpeg\",q))};i.onerror=no;i.src=URL.createObjectURL(f)})}\nfunction track(id){const box=$(\"#stt\");if(!box)return;\n let card=box.querySelector('[data-id=\"'+id+'\"]');\n if(!card){card=document.createElement(\"div\");card.className=\"c\";card.dataset.id=id;box.prepend(card)}\n if(tks[id])clearInterval(tks[id]);let lastS=\"\";\n const msg={Diproses:\"🎀 Terima kasih checkout dengan Wynstore. Order anda sedang diproses oleh admin. Proses mungkin mengambil masa 1 - 10 menit dan mengikut giliran.\",Siap:\"🎀 Proses penghantaran robux anda telah siap dan berjaya. Jangan lupa datang lagi dan rating review kita 🤭\",Limit:\"🎀 Maaf, Account roblox anda sedang limit, sila check kembali limit Robux harian anda. Jika masih limit dan ingin hantar ke account yang lain, sila isi username di bawah.\",Ditolak:\"🎀 Maaf, order anda ditolak. Sila chat admin untuk keterangan lebih lanjut.\"};\n const poll=async()=>{try{const o=await api(\"order/\"+id);o.status=SS(o.status);if(o.status===lastS)return;lastS=o.status;\n  const amt=(o.status===\"Siap\"||o.status===\"Ditolak\")?` <span class=\"m\">${o.robux} Robux</span>`:\"\";\n  card.innerHTML=`<h2>🎀 Status order</h2><span class=\"b\">${esc(o.status)}</span>${amt}<div class=\"m\" style=\"margin-top:6px\">No invois: <b>${esc(id.toUpperCase())}</b></div><div style=\"margin-top:8px\">${msg[o.status]||\"\"}</div>${o.status===\"Limit\"?`<input class=\"nu\" placeholder=\"Username Roblox (baru)\"><div class=\"e ne\"></div><button class=\"nb\" style=\"width:100%\">Hantar username</button>`:\"\"}`;\n  if(o.status===\"Limit\")card.querySelector(\".nb\").onclick=async()=>{const nb=card.querySelector(\".nb\"),ne=card.querySelector(\".ne\"),u=card.querySelector(\".nu\").value.trim();ne.textContent=\"\";if(!u)return ne.textContent=\"Sila isi username.\";\n   nb.disabled=true;\n   try{await api(\"order/\"+id+\"/username\",\"POST\",{username:u});lastS=\"\";poll()}catch(x){ne.textContent=x.message||\"Gagal. Cuba lagi.\";nb.disabled=false}}\n }catch(e){if(e.status===404){clearInterval(tks[id]);card.remove();delO(id);try{if(localStorage.getItem(\"wyn_o\")===id)localStorage.removeItem(\"wyn_o\")}catch(x){}}}};\n poll();tks[id]=setInterval(poll,8000);timers.push(tks[id])}\n\n/* ---------- ADMIN ---------- */\nlet D,sig=\"\";\nfunction login(){app.innerHTML=`<h1>Admin</h1><div class=\"c\"><h2>🎀 Login</h2><input id=\"pw\" type=\"password\" placeholder=\"Password\"><div class=\"e\" id=\"le\"></div><button id=\"lg\" style=\"width:100%\">Masuk</button></div>`;\n $(\"#lg\").onclick=async()=>{try{const r=await api(\"admin/login\",\"POST\",{password:$(\"#pw\").value});localStorage.setItem(TK,r.token);admin()}catch(e){$(\"#le\").textContent=e.message}}}\nfunction admin(){stopAll();if(!tok())return login();every(adm,15000)}\nasync function adm(){\n try{D=await api(\"admin/data\")}catch(e){if(e.status===401){try{localStorage.removeItem(TK)}catch(x){}stopAll();login()}return}\n if(!$(\"#ords\"))return draw();\n sal();\n const s=D.orders.map(o=>o.id+o.status).join();if(s!==sig){sig=s;ords()}}\nfunction sal(){const s=D&&D.sales;if(!s||!$(\"#slrm\"))return;$(\"#slrm\").textContent=rm(s.rm);$(\"#slm\").textContent=s.n+\" order siap • \"+s.rb+\" Robux\"}\nasync function act(p,m,d){try{await api(p,m,d);D=await api(\"admin/data\");draw()}catch(e){alert(e.message)}}\nfunction draw(){const c=D.config,nk=$(\"#nt\")?$(\"#nt\").value:null;sig=D.orders.map(o=>o.id+o.status).join();\n app.innerHTML=`<h1>Admin</h1><div class=\"r\"><button class=\"g\" id=\"lo\">Log keluar</button></div>\n<div style=\"display:flex;gap:10px;align-items:stretch\"><div class=\"c\" style=\"flex:1.2;margin:12px 0;min-width:0\"><h2>🎀 Stok Robux</h2><input id=\"sk\" type=\"number\" min=\"0\" value=\"${D.stock}\"><button id=\"sks\" style=\"width:100%;margin-top:4px\">Simpan</button></div>\n<div class=\"c\" style=\"flex:1;margin:12px 0;min-width:0\"><h2>🎀 Rekod jualan</h2><div class=\"tot\" id=\"slrm\"></div><div class=\"m\" id=\"slm\"></div><button class=\"g\" id=\"slr\" style=\"margin-top:8px;padding:6px 14px\">Renew</button></div></div>\n<div style=\"display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch\"><div class=\"c\" style=\"margin:12px 0;min-width:0\"><h2>🎀 Waktu operasi</h2><div class=\"m\">Buka</div><input class=\"tm\" id=\"o1\" type=\"time\" value=\"${esc(c.open)}\"><div class=\"m\">Tutup</div><input class=\"tm\" id=\"o2\" type=\"time\" value=\"${esc(c.close)}\"><label class=\"r\" style=\"margin:8px 0\"><input type=\"checkbox\" id=\"cl\" style=\"flex:0 0 22px;width:22px\" ${c.closed?\"checked\":\"\"}><span>Tutup kedai (paksa)</span></label><label class=\"r\" style=\"margin:8px 0\"><input type=\"checkbox\" id=\"al\" style=\"flex:0 0 22px;width:22px\" ${c.always?\"checked\":\"\"}><span>Open 24 jam</span></label><button id=\"cs\" style=\"width:100%\">Simpan</button><div class=\"m\" id=\"cm\" style=\"margin-top:6px\"></div></div>\n<div class=\"c\" style=\"margin:12px 0;min-width:0;display:flex;flex-direction:column\"><h2>🎀 Catatan</h2><textarea id=\"nt\" placeholder=\"Tulis catatan...\" style=\"flex:1;height:0;min-height:90px;resize:none\">${esc(D.note||\"\")}</textarea><button id=\"nts\" style=\"width:100%;margin-top:4px\">Simpan</button><div class=\"m\" id=\"ntm\" style=\"margin-top:6px\"></div></div></div>\n<div class=\"c\"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class=\"row r\"><span>${esc(p.code)} • ${p.discount}%${p.expires?\" • sampai \"+esc(p.expires):\"\"}${p.shown?\" • 👁 dipaparkan\":\"\"}</span><button class=\"${p.shown?\"g\":\"\"}\" data-ps=\"${esc(p.code)}\" data-sv=\"${p.shown?0:1}\">${p.shown?\"Sembunyi\":\"Paparkan\"}</button><button class=\"g\" data-pd=\"${esc(p.code)}\">Padam</button></div>`).join(\"\")}<input id=\"pn\" placeholder=\"Kod\"><div class=\"r\"><input id=\"pd\" type=\"number\" placeholder=\"Diskaun %\"><input id=\"pe\" type=\"date\"></div><button id=\"pad\">Tambah promo</button></div>\n<div class=\"c\"><h2>🎀 Confirmed order</h2><div id=\"ords\"></div></div>\n<div class=\"c\"><h2>🎀 Bukti jualan</h2><div style=\"display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px\">${(D.proofs||[]).map(r=>`<div style=\"flex:0 0 auto;scroll-snap-align:start\"><img loading=\"lazy\" src=\"/api/proof/${r.id}/photo\" alt=\"bukti\" style=\"height:160px;width:auto;max-width:none;display:block\">${r.caption?`<div class=\"m\" style=\"max-width:140px\">${esc(r.caption)}</div>`:\"\"}<button class=\"g\" data-xd=\"${r.id}\" style=\"width:100%;margin-top:4px;padding:6px\">Padam</button></div>`).join(\"\")||'<div class=\"m\">Tiada bukti.</div>'}</div><input id=\"xc\" placeholder=\"Kapsyen (pilihan)\"><input id=\"xf\" type=\"file\" accept=\"image/*\" multiple><div class=\"e\" id=\"xe\"></div><button id=\"xa\">Tambah bukti</button></div>\n<div class=\"c\"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class=\"row r\"><span><b style=\"color:var(--pk)\">${stars(r.stars)}</b>${r.name?` <span class=\"m\">${esc(r.name)}</span>`:\"\"} ${esc(r.text)}${r.hasPhoto?`<br><img loading=\"lazy\" src=\"/api/review/${r.id}/photo\" alt=\"gambar review\" style=\"max-width:140px;margin-top:6px\">`:\"\"}</span><button class=\"g\" data-rd=\"${r.id}\">Padam</button></div>`).join(\"\")||'<div class=\"m\">Tiada review.</div>'}</div>`;\n if(nk!==null)$(\"#nt\").value=nk;\n $(\"#lo\").onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}stopAll();login()};\n $(\"#sks\").onclick=()=>act(\"admin/stock\",\"POST\",{left:+$(\"#sk\").value});\n const saveCfg=async()=>{const m=$(\"#cm\");if(!$(\"#o1\").value||!$(\"#o2\").value)return;m.className=\"m\";m.textContent=\"Menyimpan...\";\n  try{await api(\"admin/config\",\"POST\",{open:$(\"#o1\").value,close:$(\"#o2\").value,closed:$(\"#cl\").checked,always:$(\"#al\").checked});D=await api(\"admin/data\");const k=D.config;m.textContent=\"✓ Disimpan: \"+(k.always?\"Open 24 jam\":k.open+\" – \"+k.close)+(k.closed?\" (ditutup paksa)\":\"\")}\n  catch(e){m.className=\"e\";m.textContent=\"Gagal simpan: \"+e.message}};\n $(\"#cs\").onclick=saveCfg;[\"o1\",\"o2\",\"cl\"].forEach(i=>$(\"#\"+i).onchange=saveCfg);\n $(\"#slr\").onclick=()=>confirm(\"Renew rekod jualan jadi RM 0? Order tak dipadam.\")&&act(\"admin/sales/renew\",\"POST\");\n $(\"#nts\").onclick=async()=>{const m=$(\"#ntm\"),v=$(\"#nt\").value;m.className=\"m\";m.textContent=\"Menyimpan...\";\n  try{await api(\"admin/note\",\"POST\",{text:v});D.note=v;m.textContent=\"✓ Disimpan\"}catch(e){m.className=\"e\";m.textContent=\"Gagal simpan: \"+e.message}};\n $(\"#pad\").onclick=()=>act(\"admin/promo\",\"POST\",{code:$(\"#pn\").value,discount:+$(\"#pd\").value,expires:$(\"#pe\").value});\n document.querySelectorAll(\"[data-ps]\").forEach(b=>b.onclick=()=>act(\"admin/promo-show\",\"POST\",{code:b.dataset.ps,shown:+b.dataset.sv===1}));\n document.querySelectorAll(\"[data-pd]\").forEach(b=>b.onclick=()=>confirm(\"Padam kod \"+b.dataset.pd+\"?\")&&act(\"admin/promo/\"+encodeURIComponent(b.dataset.pd),\"DELETE\"));\n $(\"#xa\").onclick=async()=>{const fs=[...$(\"#xf\").files],e=$(\"#xe\"),b=$(\"#xa\"),cap=$(\"#xc\").value;e.textContent=\"\";if(!fs.length)return e.textContent=\"Pilih gambar dahulu.\";b.disabled=true;\n  let ok=0;\n  for(const f of fs){b.textContent=\"Upload \"+(ok+1)+\"/\"+fs.length+\"...\";\n   try{await api(\"admin/proof\",\"POST\",{caption:cap,photo:await shrink(f,900,.7)});ok++}catch(x){e.textContent=\"Gagal upload gambar \"+(ok+1)+\": \"+(x.message||\"\")+\". \"+ok+\" berjaya.\";break}}\n  try{D=await api(\"admin/data\")}catch(x){}\n  if(ok===fs.length)draw();else{b.disabled=false;b.textContent=\"Tambah bukti\"}};\n document.querySelectorAll(\"[data-xd]\").forEach(b=>b.onclick=()=>confirm(\"Padam bukti ni?\")&&act(\"admin/proof/\"+b.dataset.xd,\"DELETE\"));\n document.querySelectorAll(\"[data-rd]\").forEach(b=>b.onclick=()=>confirm(\"Padam review ni?\")&&act(\"admin/review/\"+b.dataset.rd,\"DELETE\"));\n ords();sal()}\nfunction ords(){\n const bt=(o,s)=>`<button class=\"${SS(o.status)===s?\"\":\"g\"}\" data-o=\"${o.id}\" data-s=\"${s}\">${s}</button>`;\n $(\"#ords\").innerHTML=D.orders.map(o=>`<div class=\"row\"><b>${esc(o.username)} • ${o.robux} R • ${rm(o.total)}</b>\n<div class=\"m\">${esc(o.phone)} • ${new Date(o.ts).toLocaleString(\"ms-MY\",{timeZone:\"Asia/Kuala_Lumpur\"})}${o.promo?\" • \"+esc(o.promo):\"\"}</div>\n<details data-r=\"${o.id}\"><summary class=\"m\">Lihat resit</summary><div></div></details>\n<div style=\"display:flex;gap:8px;margin-top:6px\">${bt(o,\"Diproses\")}${bt(o,\"Siap\")}</div>\n<div style=\"display:flex;gap:8px;margin-top:8px\">${bt(o,\"Limit\")}${bt(o,\"Ditolak\")}<button class=\"g\" data-od=\"${o.id}\">🗑 Padam</button></div></div>`).join(\"\")||'<div class=\"m\">Tiada order.</div>';\n document.querySelectorAll(\"[data-s]\").forEach(b=>b.onclick=()=>act(\"admin/order/\"+b.dataset.o+\"/status\",\"POST\",{status:b.dataset.s}));\n document.querySelectorAll(\"[data-od]\").forEach(b=>b.onclick=()=>confirm(\"Padam order ni? Stok dipulangkan kecuali status Siap.\")&&act(\"admin/order/\"+b.dataset.od,\"DELETE\"));\n document.querySelectorAll(\"details[data-r]\").forEach(d=>d.ontoggle=async()=>{if(!d.open||d.dataset.l)return;d.dataset.l=1;\n  try{const r=await fetch(\"/api/admin/receipt/\"+d.dataset.r,{headers:{authorization:\"Bearer \"+tok()}});d.querySelector(\"div\").innerHTML=`<img src=\"${URL.createObjectURL(await r.blob())}\" alt=\"resit\">`}catch(e){d.querySelector(\"div\").textContent=\"Gagal load resit\"}})}\n\nroute();\n</script></body></html>\n";
 
-function live(){const o=$("#openb");if(o)o.textContent=st.open?"Store : Open":"Store : Closed";const s=$("#stk");if(s)s.textContent=st.stock;const t=$("#hrs");if(t&&st.openTime)t.textContent=st.always?"24 jam":fmt(st.openTime)+" - "+fmt(st.closeTime);const h=$("#h24");if(h)h.style.display=st.always?"block":"none"}
-async function loadState(){try{st=await api("state");live()}catch(e){}}
-
-addEventListener("hashchange",route);
-function route(){stopAll();isAdmin()?admin():shop()}
-
-/* ---------- CUSTOMER ---------- */
-const OL=()=>{try{return JSON.parse(localStorage.getItem("wyn_os")||"[]")}catch(e){return []}};
-const OS=a=>{try{localStorage.setItem("wyn_os",JSON.stringify(a.slice(-5)))}catch(e){}};
-const addO=id=>{const a=OL().filter(x=>x!==id);a.push(id);OS(a)};
-const delO=id=>OS(OL().filter(x=>x!==id));
-const tks={};
-
-/* Popup peringatan lepas waktu pembelian (waktu Malaysia) */
-let nShown=0;
-const NIGHT_END=7; // popup keluar dari 12 malam sampai sebelum jam 7 pagi
-const isNight=()=>+new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",hour:"2-digit",hourCycle:"h23"}).format(new Date())<NIGHT_END;
-function notice(){const o=document.createElement("div");
- o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:center;justify-content:center;padding:20px";
- o.innerHTML='<div class="c" style="max-width:380px;text-align:center;margin:0"><h2 style="font-size:1.2rem;color:var(--pk)">PERINGATAN 💢</h2><div>Sekarang sudah melebihi waktu pembelian, jika anda tetap order, order akan diproses besok pagi.<br><br>Terima kasih dan selamat malam🩷🥰</div><button style="width:100%;margin-top:12px">Faham</button></div>';
- o.querySelector("button").onclick=()=>o.remove();document.body.appendChild(o)}
-
-function shop(){
-app.innerHTML=`<img src="/logo.jpg" alt="WynStore" style="display:block;width:150px;height:150px;object-fit:cover;border-radius:50%;margin:16px auto 4px;border:4px solid var(--bg)"><h1>WynStore</h1><p style="text-align:center;margin:0" class="m"><b style="font-size:1.05rem">🎀TOPUP ROBUX🎀</b><br>Pembayaran Ringgit Sahaja<br><br>Topup robux via <b>USERNAME</b> sahaja. Pembayaran melalui QR DUITNOW atau QR TOUCH N GO dan segala jenis pembayaran yang support DUITNOW🩷</p>
-<div class="c"><div class="r"><span class="b" id="openb"></span><span class="m">Stock: <b id="stk">${st.stock}</b> Robux</span></div><div style="margin-top:8px">Open - Close : <b id="hrs">${st.openTime?fmt(st.openTime)+" - "+fmt(st.closeTime):"..."}</b></div><div class="m" id="h24" style="display:none;margin-top:6px">Store akan open 24 jam tapi sekiranya anda place order diatas jam 12 malam. Order anda akan diproses besok pagi.</div><div class="m" style="margin-top:4px">Sebarang pertanyaan : Wyn <a href="https://wa.me/601126270494">01126270494</a></div></div>
-<div class="c"><h2>🎀 Amount Robux</h2><div class="r"><button class="g" id="mn">−</button><input id="amt" type="number" min="10" step="1" inputmode="numeric" value="10"><button id="pl">+</button></div>
-<div class="m">1 Robux - RM 0.039 / Min 10 robux<br>( Boleh custom ) Contoh : 11 , 125 , 189 , 1001</div><div class="e" id="ae"></div>
-<h2 style="margin-top:12px">🎀 Code Promo</h2><div class="r"><input id="pc" placeholder="Code Promo"><button id="pa">APPLY</button></div><div id="pm" class="m"></div>
-<div id="pshow" class="m"></div>
-<div class="tot" id="tot"></div></div>
-<div class="c"><h2>🎀 Customer Information</h2><input id="un" placeholder="Username @roblox" autocapitalize="off" autocomplete="off"><div id="av" class="m"></div><input id="ph" type="tel" placeholder="Number phone"></div>
-<div class="c"><h2>🎀 Payment</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center"><div><img src="/qr.jpg" alt="QR DuitNow" data-z="/qr.jpg" style="cursor:zoom-in"><div class="m">DuitNow</div></div><div><img src="/qr2.jpg" alt="QR Touch n Go" data-z="/qr2.jpg" style="cursor:zoom-in"><div class="m">Touch 'n Go</div></div></div><div class="m" style="text-align:center;margin-top:6px">Tekan gambar untuk besarkan</div></div>
-<div class="c"><h2>🎀 Receipt Payment</h2><input id="rc" type="file" accept="image/*"><div class="m">Wajib upload resit untuk elak penipuan.</div></div>
-<div class="c"><h2>🎀 Warning dan Policy Return</h2><div class="m">Sila baca sebelum membuat sebarang pembayaran 😊 Jika anda tidak membaca dan terus bayar itu tanda anda setuju dengan syarat kami.<br><br>• Sudah verfikasi wajah dan umur<br>• Semak transfer limit<br>• Acc select / kids harus ada parental control untuk terima robux anda.<br>• Jika anda beli lebih dari 500R, sila check limit Robux anda dahulu. Kami tidak akan dapat memproses jika akaun anda dalam keadaan limit.</div>
-<div class="m" style="margin-top:10px"><b>🎀 Policy Return</b><br>• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.<br>• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.</div>
-<label class="r" style="margin-top:8px"><input type="checkbox" id="wk" style="flex:0 0 22px;width:22px"><span>Saya sudah baca &amp; faham</span></label></div>
-<div class="e" id="er"></div><button id="go" style="width:100%;font-size:1.1rem">Place Order</button>
-<button id="nw" class="g" style="width:100%;font-size:1.1rem;margin-top:8px;display:none">Create New Order</button>
-<div id="stt"></div>
-<div class="c"><h2>🎀 Check Your Order Here</h2><div class="m">Masukkan no invois, no phone atau username anda.</div><div class="r" style="margin-top:4px"><input id="ck" placeholder="No invois / No phone / Username" autocapitalize="off" autocomplete="off"><button id="ckb">Check</button></div><div id="ckr"></div></div>
-<div class="c" id="pfc" style="display:none"><h2>🎀 Bukti jualan</h2><div id="pf" style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px"></div><div class="m" style="text-align:center">← geser untuk lihat lagi →</div></div>
-<div class="c"><h2>🎀 Rating &amp; review</h2><div class="r"><input id="rt" type="number" min="1" max="5" value="5"><span class="m">Stars ⭐️ (1-5)</span></div><textarea id="rv" rows="2" placeholder="Tulis review"></textarea><input id="rp" type="file" accept="image/*"><div class="m">Gambar review (pilihan)</div><div class="e" id="re"></div><button id="rs">Hantar review</button><div id="rsum" class="m"></div><div id="rl"></div></div>
-<div class="c"><h2>🎀 Quick Question</h2>
-<details class="q"><summary>Adakah anda perlukan kata laluan saya?</summary><div class="m">Kami tidak memerlukan kata laluan anda. Proses kami hanya untuk pembelian via username sahaja.</div></details>
-<details class="q"><summary>Kenapa Pengesahan 2 Langkah mesti dihidupkan?</summary><div class="m">Ia melindungi akaun anda, dan penjual memerlukannya untuk menghantar. Roblox juga mengehadkan jumlah Robux yang boleh diterima setiap hari dan bulan.</div></details>
-<details class="q"><summary>Akaun saya bawah 16 tahun. Boleh saya tambah nilai?</summary><div class="m">Boleh, tetapi sesetengah akaun bawah 16 tahun perlu Kawalan Ibu Bapa dipautkan kepada ibu bapa sebelum boleh menerima Robux.</div></details>
-<details class="q"><summary>Bagaimana jika Robux saya tidak sampai?</summary><div class="m">Screenshot robux transfer anda dan sila laporkan ke admin dalam masa 24jam, anda akan dibayar balik jika ia tidak dapat dihantar.</div></details>
-<details class="q"><summary>Bagaimana saya semak pesanan saya?</summary><div class="m">Masukkan nombor invois, nama pengguna Roblox atau nombor WhatsApp anda.</div></details></div>
-<p class="m" style="text-align:center">Terima kasih kerana menyokong dan percaya WynStore! 🎀</p>`;
-document.querySelectorAll("[data-z]").forEach(i=>i.onclick=()=>zoom(i.dataset.z));
-live();
-every(async()=>{await loadState();if(!nShown&&st.open&&st.always&&isNight()){nShown=1;notice()}},10000);
-const A=$("#amt"),tt=()=>{const n=+A.value;const ok=Number.isInteger(n)&&n>=10;$("#ae").textContent=ok?"":"Minimum 10 Robux (nombor bulat sahaja)";return ok?n:0};
-let disc=0,code="";
-const total=()=>{const n=tt();const p=price(n)*(1-disc/100);$("#tot").textContent="Jumlah: "+rm(n?Math.round(p*100)/100:0);return Math.round(p*100)/100};
-A.oninput=total;$("#mn").onclick=()=>{A.value=Math.max(10,Math.floor(+A.value||0)-10);total()};$("#pl").onclick=()=>{A.value=Math.floor(+A.value||0)+10;total()};
-$("#pa").onclick=async()=>{const k=$("#pc").value.trim().toUpperCase(),m=$("#pm");if(!k)return;
- try{const r=await api("promo","POST",{code:k});disc=+r.discount;code=r.code;m.className="m";m.textContent="Kod digunakan: diskaun "+disc+"%"}
- catch(e){disc=0;code="";m.className="e";m.textContent=e.message}total()};
-total();
-async function loadPromos(){const b=$("#pshow");if(!b)return;try{const L=await api("promos");
- b.innerHTML=L.length?'🎟️ Kod promo:<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+L.map(x=>`<button class="g" data-pc="${esc(x.code)}" style="padding:6px 12px">${esc(x.code)} • ${+x.discount}%</button>`).join("")+"</div>":"";
- b.querySelectorAll("[data-pc]").forEach(x=>x.onclick=()=>{$("#pc").value=x.dataset.pc;$("#pa").onclick()})}catch(e){}}
-every(loadPromos,30000);
-let avOK=null,avT=null,avQ=0;
-$("#un").oninput=()=>{clearTimeout(avT);const v=$("#un").value.trim().replace(/^@/,""),box=$("#av");avOK=null;const q=++avQ;
- if(v.length<3){box.innerHTML="";return}
- box.textContent="Mencari akaun...";
- avT=setTimeout(async()=>{try{const r=await api("avatar?u="+encodeURIComponent(v));if(q!==avQ)return;
-  if(r.found){avOK=true;box.innerHTML=`<div class="r" style="gap:10px;justify-content:flex-start;margin-top:4px"><img src="${esc(r.img)}" alt="avatar" style="width:64px;height:64px;flex:0 0 64px;border-radius:50%;object-fit:cover"><div><b>${esc(r.displayName)}</b><br><span class="m">@${esc(r.name)} ✓ Pastikan ini akaun anda</span></div></div>`}
-  else{avOK=false;box.innerHTML='<span class="e">Username tidak dijumpai.</span>'}
- }catch(e){if(q!==avQ)return;avOK=null;box.innerHTML='<span class="m">Tak dapat semak avatar sekarang.</span>'}},500)};
-$("#go").onclick=async()=>{const er=$("#er");er.textContent="";const n=tt(),f=$("#rc").files[0];
- const un=$("#un").value.trim(),ph=$("#ph").value.trim();
- if(!st.open)return er.textContent="Maaf, kedai sedang tutup.";
- if(!n||!un||!ph)return er.textContent="Sila lengkapkan jumlah & maklumat.";
- if(avOK===false)return er.textContent="Username Roblox tidak dijumpai. Sila semak ejaan.";
- if(n>st.stock)return er.textContent="Stok tidak cukup.";
- if(!f)return er.textContent="Sila upload resit bayaran.";
- if(!$("#wk").checked)return er.textContent="Sila tick warning dahulu.";
- $("#go").disabled=true;
- try{const receipt=await shrink(f);
-  const r=await api("order","POST",{username:un,phone:ph,robux:n,promo:code,receipt});
-  try{localStorage.setItem("wyn_o",r.id)}catch(e){}track(r.id);loadState();
-  addO(r.id);$("#nw").style.display="block";
-  scrollTo(0,$("#stt").offsetTop)
- }catch(x){er.textContent=x.status?x.message:"Gagal hantar order. Cuba lagi.";$("#go").disabled=false}};
-$("#nw").onclick=()=>{$("#amt").value=10;disc=0;code="";$("#pc").value="";$("#pm").textContent="";total();
- $("#rc").value="";$("#wk").checked=false;$("#er").textContent="";$("#go").disabled=false;$("#nw").style.display="none";scrollTo({top:0,behavior:"smooth"})};
-const CM={Menunggu:"Sedang diproses admin (1 - 10 minit).",Diproses:"Sedang diproses admin (1 - 10 minit).",Limit:"Akaun anda limit. Sila hubungi admin atau hantar username lain.",Siap:"Robux telah berjaya dihantar 🎀",Ditolak:"Order ditolak. Sila chat admin."};
-const doCheck=async()=>{const q=$("#ck").value.trim(),box=$("#ckr");
- if(q.length<3){box.innerHTML='<div class="e">Masukkan sekurang-kurangnya 3 aksara.</div>';return}
- $("#ckb").disabled=true;box.innerHTML='<div class="m">Mencari...</div>';
- try{const L=(await api("lookup?q="+encodeURIComponent(q))).map(o=>({...o,status:SS(o.status)}));
-  box.innerHTML=L.length?L.map(o=>`<div class="row"><b>${esc(o.id.toUpperCase())}</b> <span class="b">${esc(o.status)}</span><div class="m">${o.robux} Robux • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"medium",timeStyle:"short"})}</div><div class="m">${esc(CM[o.status]||"")}</div></div>`).join(""):'<div class="e" style="margin-top:6px">Tiada order dijumpai. Semak semula no invois / no phone / username.</div>'
- }catch(e){box.innerHTML='<div class="e">'+esc(e.status?e.message:"Gagal semak. Cuba lagi.")+'</div>'}
- $("#ckb").disabled=false};
-$("#ckb").onclick=doCheck;$("#ck").onkeydown=e=>{if(e.key==="Enter")doCheck()};
-{const a=OL();let lo="";try{lo=localStorage.getItem("wyn_o")||""}catch(e){}if(lo&&!a.includes(lo))a.push(lo);a.forEach(track)}
-$("#rs").onclick=async()=>{const v=$("#rv").value.trim(),re=$("#re");re.textContent="";if(!v)return;
- $("#rs").disabled=true;
- try{const f=$("#rp").files[0];const photo=f?await shrink(f):"";
-  let oid="";try{oid=localStorage.getItem("wyn_o")||""}catch(x){}
-  await api("reviews","POST",{stars:+$("#rt").value||5,text:v,photo,order:oid});
-  $("#rv").value="";$("#rp").value="";loadReviews()
- }catch(e){re.textContent=e.status?e.message:"Gagal hantar review. Cuba lagi."}
- $("#rs").disabled=false};
-async function loadRating(){try{const r=await api("rating"),z=$("#rsum");if(z)z.textContent=r.count?("⭐ "+r.avg+" / 5 • "+r.count+" review"):"Belum ada review"}catch(x){}}
-let rvAll=false,rvL=[];
-function drawReviews(){const l=$("#rl");if(!l)return;const V=rvAll?rvL:rvL.slice(0,3);
- l.innerHTML=V.map(r=>`<div class="row"><b style="color:var(--pk)">${stars(r.stars)}</b>${r.name?` <span class="m">${esc(r.name)}</span>`:""}<br>${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:200px;margin-top:6px">`:""}</div>`).join("")+(rvL.length>3?`<button class="g" id="rvt" style="width:100%;margin-top:8px">${rvAll?"Tutup ▲":"Lihat semua review ("+rvL.length+") ▼"}</button>`:"");
- const t=$("#rvt");if(t)t.onclick=()=>{rvAll=!rvAll;drawReviews()}}
-async function loadReviews(){loadRating();try{rvL=await api("reviews");drawReviews()}catch(e){}}
-every(loadReviews,20000);
-async function loadProofs(){try{const L=await api("proofs"),p=$("#pf");if(!p)return;$("#pfc").style.display=L.length?"":"none";p.innerHTML=L.map(r=>`<a href="/api/proof/${r.id}/photo" target="_blank" style="flex:0 0 auto;scroll-snap-align:start;text-decoration:none;color:inherit"><img loading="lazy" src="/api/proof/${r.id}/photo" alt="bukti jualan" style="height:300px;width:auto;max-width:none;display:block">${r.caption?`<div class="m" style="max-width:220px">${esc(r.caption)}</div>`:""}</a>`).join("")}catch(e){}}
-every(loadProofs,60000);
+let inited = false;
+async function init(db) {
+  if (inited) return;
+  await db.batch([
+    db.prepare("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS promos (code TEXT PRIMARY KEY, discount REAL NOT NULL, expires TEXT NOT NULL DEFAULT '')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, username TEXT, real_name TEXT, phone TEXT, robux INTEGER, total REAL, promo TEXT, status TEXT, receipt TEXT, ts INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER, text TEXT, ts INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS proofs (id INTEGER PRIMARY KEY AUTOINCREMENT, caption TEXT, photo TEXT, ts INTEGER)"),
+    db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
+    db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('note','')"),
+    db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('config',?)").bind(JSON.stringify(DEFAULT_CFG)),
+  ]);
+  // Column baru (error "duplicate column" diabaikan kalau dah wujud)
+  try { await db.prepare("ALTER TABLE reviews ADD COLUMN photo TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE reviews ADD COLUMN name TEXT DEFAULT ''").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN renewed INTEGER DEFAULT 0").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN display TEXT DEFAULT ''").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE promos ADD COLUMN shown INTEGER DEFAULT 0").run(); } catch (e) {}
+  inited = true;
 }
-function shrink(f,max,q){max=max||700;q=q||.6;return new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",q))};i.onerror=no;i.src=URL.createObjectURL(f)})}
-function track(id){const box=$("#stt");if(!box)return;
- let card=box.querySelector('[data-id="'+id+'"]');
- if(!card){card=document.createElement("div");card.className="c";card.dataset.id=id;box.prepend(card)}
- if(tks[id])clearInterval(tks[id]);let lastS="";
- const msg={Diproses:"🎀 Terima kasih checkout dengan Wynstore. Order anda sedang diproses oleh admin. Proses mungkin mengambil masa 1 - 10 menit dan mengikut giliran.",Siap:"🎀 Proses penghantaran robux anda telah siap dan berjaya. Jangan lupa datang lagi dan rating review kita 🤭",Limit:"🎀 Maaf, Account roblox anda sedang limit, sila check kembali limit Robux harian anda. Jika masih limit dan ingin hantar ke account yang lain, sila isi username di bawah.",Ditolak:"🎀 Maaf, order anda ditolak. Sila chat admin untuk keterangan lebih lanjut."};
- const poll=async()=>{try{const o=await api("order/"+id);o.status=SS(o.status);if(o.status===lastS)return;lastS=o.status;
-  const amt=(o.status==="Siap"||o.status==="Ditolak")?` <span class="m">${o.robux} Robux</span>`:"";
-  card.innerHTML=`<h2>🎀 Status order</h2><span class="b">${esc(o.status)}</span>${amt}<div class="m" style="margin-top:6px">No invois: <b>${esc(id.toUpperCase())}</b></div><div style="margin-top:8px">${msg[o.status]||""}</div>${o.status==="Limit"?`<input class="nu" placeholder="Username Roblox (baru)"><div class="e ne"></div><button class="nb" style="width:100%">Hantar username</button>`:""}`;
-  if(o.status==="Limit")card.querySelector(".nb").onclick=async()=>{const nb=card.querySelector(".nb"),ne=card.querySelector(".ne"),u=card.querySelector(".nu").value.trim();ne.textContent="";if(!u)return ne.textContent="Sila isi username.";
-   nb.disabled=true;
-   try{await api("order/"+id+"/username","POST",{username:u});lastS="";poll()}catch(x){ne.textContent=x.message||"Gagal. Cuba lagi.";nb.disabled=false}}
- }catch(e){if(e.status===404){clearInterval(tks[id]);card.remove();delO(id);try{if(localStorage.getItem("wyn_o")===id)localStorage.removeItem("wyn_o")}catch(x){}}}};
- poll();tks[id]=setInterval(poll,8000);timers.push(tks[id])}
 
-/* ---------- ADMIN ---------- */
-let D,sig="";
-function login(){app.innerHTML=`<h1>Admin</h1><div class="c"><h2>🎀 Login</h2><input id="pw" type="password" placeholder="Password"><div class="e" id="le"></div><button id="lg" style="width:100%">Masuk</button></div>`;
- $("#lg").onclick=async()=>{try{const r=await api("admin/login","POST",{password:$("#pw").value});localStorage.setItem(TK,r.token);admin()}catch(e){$("#le").textContent=e.message}}}
-function admin(){stopAll();if(!tok())return login();every(adm,15000)}
-async function adm(){
- try{D=await api("admin/data")}catch(e){if(e.status===401){try{localStorage.removeItem(TK)}catch(x){}stopAll();login()}return}
- if(!$("#ords"))return draw();
- sal();
- const s=D.orders.map(o=>o.id+o.status).join();if(s!==sig){sig=s;ords()}}
-function sal(){const s=D&&D.sales;if(!s||!$("#slrm"))return;$("#slrm").textContent=rm(s.rm);$("#slm").textContent=s.n+" order siap • "+s.rb+" Robux"}
-async function act(p,m,d){try{await api(p,m,d);D=await api("admin/data");draw()}catch(e){alert(e.message)}}
-function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.map(o=>o.id+o.status).join();
- app.innerHTML=`<h1>Admin</h1><div class="r"><button class="g" id="lo">Log keluar</button></div>
-<div style="display:flex;gap:10px;align-items:stretch"><div class="c" style="flex:1.2;margin:12px 0;min-width:0"><h2>🎀 Stok Robux</h2><input id="sk" type="number" min="0" value="${D.stock}"><button id="sks" style="width:100%;margin-top:4px">Simpan</button></div>
-<div class="c" style="flex:1;margin:12px 0;min-width:0"><h2>🎀 Rekod jualan</h2><div class="tot" id="slrm"></div><div class="m" id="slm"></div><button class="g" id="slr" style="margin-top:8px;padding:6px 14px">Renew</button></div></div>
-<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch"><div class="c" style="margin:12px 0;min-width:0"><h2>🎀 Waktu operasi</h2><div class="m">Buka</div><input class="tm" id="o1" type="time" value="${esc(c.open)}"><div class="m">Tutup</div><input class="tm" id="o2" type="time" value="${esc(c.close)}"><label class="r" style="margin:8px 0"><input type="checkbox" id="cl" style="flex:0 0 22px;width:22px" ${c.closed?"checked":""}><span>Tutup kedai (paksa)</span></label><label class="r" style="margin:8px 0"><input type="checkbox" id="al" style="flex:0 0 22px;width:22px" ${c.always?"checked":""}><span>Open 24 jam</span></label><button id="cs" style="width:100%">Simpan</button><div class="m" id="cm" style="margin-top:6px"></div></div>
-<div class="c" style="margin:12px 0;min-width:0;display:flex;flex-direction:column"><h2>🎀 Catatan</h2><textarea id="nt" placeholder="Tulis catatan..." style="flex:1;height:0;min-height:90px;resize:none">${esc(D.note||"")}</textarea><button id="nts" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="ntm" style="margin-top:6px"></div></div></div>
-<div class="c"><h2>🎀 Kod promo</h2>${D.promos.map(p=>`<div class="row r"><span>${esc(p.code)} • ${p.discount}%${p.expires?" • sampai "+esc(p.expires):""}${p.shown?" • 👁 dipaparkan":""}</span><button class="${p.shown?"g":""}" data-ps="${esc(p.code)}" data-sv="${p.shown?0:1}">${p.shown?"Sembunyi":"Paparkan"}</button><button class="g" data-pd="${esc(p.code)}">Padam</button></div>`).join("")}<input id="pn" placeholder="Kod"><div class="r"><input id="pd" type="number" placeholder="Diskaun %"><input id="pe" type="date"></div><button id="pad">Tambah promo</button></div>
-<div class="c"><h2>🎀 Confirmed order</h2><div id="ords"></div></div>
-<div class="c"><h2>🎀 Bukti jualan</h2><div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:8px">${(D.proofs||[]).map(r=>`<div style="flex:0 0 auto;scroll-snap-align:start"><img loading="lazy" src="/api/proof/${r.id}/photo" alt="bukti" style="height:160px;width:auto;max-width:none;display:block">${r.caption?`<div class="m" style="max-width:140px">${esc(r.caption)}</div>`:""}<button class="g" data-xd="${r.id}" style="width:100%;margin-top:4px;padding:6px">Padam</button></div>`).join("")||'<div class="m">Tiada bukti.</div>'}</div><input id="xc" placeholder="Kapsyen (pilihan)"><input id="xf" type="file" accept="image/*" multiple><div class="e" id="xe"></div><button id="xa">Tambah bukti</button></div>
-<div class="c"><h2>🎀 Review</h2>${D.reviews.map(r=>`<div class="row r"><span><b style="color:var(--pk)">${stars(r.stars)}</b>${r.name?` <span class="m">${esc(r.name)}</span>`:""} ${esc(r.text)}${r.hasPhoto?`<br><img loading="lazy" src="/api/review/${r.id}/photo" alt="gambar review" style="max-width:140px;margin-top:6px">`:""}</span><button class="g" data-rd="${r.id}">Padam</button></div>`).join("")||'<div class="m">Tiada review.</div>'}</div>`;
- if(nk!==null)$("#nt").value=nk;
- $("#lo").onclick=()=>{try{localStorage.removeItem(TK)}catch(e){}stopAll();login()};
- $("#sks").onclick=()=>act("admin/stock","POST",{left:+$("#sk").value});
- const saveCfg=async()=>{const m=$("#cm");if(!$("#o1").value||!$("#o2").value)return;m.className="m";m.textContent="Menyimpan...";
-  try{await api("admin/config","POST",{open:$("#o1").value,close:$("#o2").value,closed:$("#cl").checked,always:$("#al").checked});D=await api("admin/data");const k=D.config;m.textContent="✓ Disimpan: "+(k.always?"Open 24 jam":k.open+" – "+k.close)+(k.closed?" (ditutup paksa)":"")}
-  catch(e){m.className="e";m.textContent="Gagal simpan: "+e.message}};
- $("#cs").onclick=saveCfg;["o1","o2","cl"].forEach(i=>$("#"+i).onchange=saveCfg);
- $("#slr").onclick=()=>confirm("Renew rekod jualan jadi RM 0? Order tak dipadam.")&&act("admin/sales/renew","POST");
- $("#nts").onclick=async()=>{const m=$("#ntm"),v=$("#nt").value;m.className="m";m.textContent="Menyimpan...";
-  try{await api("admin/note","POST",{text:v});D.note=v;m.textContent="✓ Disimpan"}catch(e){m.className="e";m.textContent="Gagal simpan: "+e.message}};
- $("#pad").onclick=()=>act("admin/promo","POST",{code:$("#pn").value,discount:+$("#pd").value,expires:$("#pe").value});
- document.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>act("admin/promo-show","POST",{code:b.dataset.ps,shown:+b.dataset.sv===1}));
- document.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>confirm("Padam kod "+b.dataset.pd+"?")&&act("admin/promo/"+encodeURIComponent(b.dataset.pd),"DELETE"));
- $("#xa").onclick=async()=>{const fs=[...$("#xf").files],e=$("#xe"),b=$("#xa"),cap=$("#xc").value;e.textContent="";if(!fs.length)return e.textContent="Pilih gambar dahulu.";b.disabled=true;
-  let ok=0;
-  for(const f of fs){b.textContent="Upload "+(ok+1)+"/"+fs.length+"...";
-   try{await api("admin/proof","POST",{caption:cap,photo:await shrink(f,900,.7)});ok++}catch(x){e.textContent="Gagal upload gambar "+(ok+1)+": "+(x.message||"")+". "+ok+" berjaya.";break}}
-  try{D=await api("admin/data")}catch(x){}
-  if(ok===fs.length)draw();else{b.disabled=false;b.textContent="Tambah bukti"}};
- document.querySelectorAll("[data-xd]").forEach(b=>b.onclick=()=>confirm("Padam bukti ni?")&&act("admin/proof/"+b.dataset.xd,"DELETE"));
- document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>confirm("Padam review ni?")&&act("admin/review/"+b.dataset.rd,"DELETE"));
- ords();sal()}
-function ords(){
- const bt=(o,s)=>`<button class="${SS(o.status)===s?"":"g"}" data-o="${o.id}" data-s="${s}">${s}</button>`;
- $("#ords").innerHTML=D.orders.map(o=>`<div class="row"><b>${esc(o.username)} • ${o.robux} R • ${rm(o.total)}</b>
-<div class="m">${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}${o.promo?" • "+esc(o.promo):""}</div>
-<details data-r="${o.id}"><summary class="m">Lihat resit</summary><div></div></details>
-<div style="display:flex;gap:8px;margin-top:6px">${bt(o,"Diproses")}${bt(o,"Siap")}</div>
-<div style="display:flex;gap:8px;margin-top:8px">${bt(o,"Limit")}${bt(o,"Ditolak")}<button class="g" data-od="${o.id}">🗑 Padam</button></div></div>`).join("")||'<div class="m">Tiada order.</div>';
- document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>act("admin/order/"+b.dataset.o+"/status","POST",{status:b.dataset.s}));
- document.querySelectorAll("[data-od]").forEach(b=>b.onclick=()=>confirm("Padam order ni? Stok dipulangkan kecuali status Siap.")&&act("admin/order/"+b.dataset.od,"DELETE"));
- document.querySelectorAll("details[data-r]").forEach(d=>d.ontoggle=async()=>{if(!d.open||d.dataset.l)return;d.dataset.l=1;
-  try{const r=await fetch("/api/admin/receipt/"+d.dataset.r,{headers:{authorization:"Bearer "+tok()}});d.querySelector("div").innerHTML=`<img src="${URL.createObjectURL(await r.blob())}" alt="resit">`}catch(e){d.querySelector("div").textContent="Gagal load resit"}})}
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const fail = (error, status = 400) => json({ error }, status);
 
-route();
+// Waktu Malaysia (UTC+8)
+function myt() {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const g = (t) => p.find((x) => x.type === t).value;
+  return { date: `${g("year")}-${g("month")}-${g("day")}`, min: +g("hour") * 60 + +g("minute") };
+}
+const toMin = (s) => { const [a, b] = String(s).split(":"); return +a * 60 + +b; };
+const validTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+async function getCfg(db) {
+  const r = await db.prepare("SELECT v FROM kv WHERE k='config'").first();
+  let c = {}; try { c = JSON.parse(r.v); } catch {}
+  return { ...DEFAULT_CFG, ...c };
+}
+const getStock = async (db) => +(await db.prepare("SELECT v FROM kv WHERE k='stock'").first()).v || 0;
+function isOpen(cfg) {
+  if (cfg.closed) return false;
+  if (cfg.always) return true; // Open 24 jam
+  const m = myt().min;
+  const o = toMin(cfg.open), c = toMin(cfg.close);
+  if (o === c) return true; // sama = 24 jam
+  return o < c ? (m >= o && m < c) : (m >= o || m < c); // support lepas tengah malam
+}
+const price = (n) => Math.round((n * 39) / 10) / 100;
+
+async function checkPromo(db, code) {
+  code = String(code || "").trim().toUpperCase().slice(0, 40);
+  if (!code) return { error: "Masukkan kod promo" };
+  const p = await db.prepare("SELECT * FROM promos WHERE code=?").bind(code).first();
+  if (!p) return { error: "Kod tidak sah" };
+  if (p.expires && myt().date > p.expires) return { error: "Kod sudah tamat" };
+  return { code, discount: p.discount };
+}
+
+// ---------- Auth admin ----------
+async function hmac(secret, msg) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, enc.encode(msg));
+  return [...new Uint8Array(s)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+async function makeToken(env) {
+  const exp = Date.now() + 30 * 864e5;
+  return exp + "." + (await hmac(env.ADMIN_PASSWORD, "admin:" + exp));
+}
+async function isAdmin(req, env) {
+  if (!env.ADMIN_PASSWORD) return false;
+  const t = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
+  const [exp, sig] = t.split(".");
+  if (!exp || !sig || +exp < Date.now()) return false;
+  return same(sig, await hmac(env.ADMIN_PASSWORD, "admin:" + exp));
+}
+
+// "daniel123" -> "da***" (nama penuh tak keluar dari server)
+const maskName = (u) => { const a = Array.from(String(u || "").trim()); if (!a.length) return ""; return a.slice(0, a.length > 3 ? 2 : 1).join("") + "***"; };
+
+const clean = (s, n) => String(s ?? "").trim().slice(0, n);
+async function body(req) { try { return await req.json(); } catch { return {}; } }
+
+// data:image/...;base64,... -> Response gambar
+function dataUrlResponse(dataUrl, cache) {
+  const [head, b64] = dataUrl.split(",");
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, { headers: { "content-type": head.slice(5, head.indexOf(";")), "cache-control": cache } });
+}
+
+// ---------- Roblox lookup (username -> id + avatar) ----------
+// return: {id,name,displayName,img} | {notFound:true} | null (Roblox tak dapat dicapai)
+async function robloxLookup(name) {
+  name = String(name || "").trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) return { notFound: true };
+  try {
+    const r = await fetch("https://users.roblox.com/v1/usernames/users", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }),
+    });
+    if (!r.ok) return null;
+    const u = ((await r.json()).data || [])[0];
+    if (!u) return { notFound: true };
+    let img = "";
+    try {
+      const t = await fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${u.id}&size=150x150&format=Png&isCircular=false`);
+      img = ((await t.json()).data || [])[0]?.imageUrl || "";
+    } catch (e) {}
+    if (!img) img = `https://www.roblox.com/headshot-thumbnail/image?userId=${u.id}&width=150&height=150&format=png`;
+    return { id: u.id, name: u.name, displayName: u.displayName, img };
+  } catch (e) { return null; }
+}
+
+// ---------- Notification Telegram ----------
+// Kalau ada gambar -> sendPhoto (caption = text). Kalau gagal -> sendMessage biasa.
+async function tg(env, text, img, buttons) {
+  if (!env.BOT_TOKEN || !env.CHAT_ID) return;
+  const call = (method, payload) => fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: env.CHAT_ID, ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}), ...payload }),
+  });
+  try {
+    if (img) { const r = await call("sendPhoto", { photo: img, caption: text }); if (r.ok) return; }
+    await call("sendMessage", { text });
+  } catch (e) {}
+}
+
+// Nombor telefon Malaysia -> format wa.me (60xxxxxxxxx)
+function waNumber(phone) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("0")) d = "60" + d.slice(1);
+  else if (d.startsWith("1")) d = "60" + d;
+  return d;
+}
+
+const LIMIT_MSG =
+`Hello Customer👋🏻
+Saya Wyn🥰 Admin dari Wynstore. Account roblox awak sedang limit. Jadi saya tak dapat nak proses robux awak.
+
+Cara check limit robux :
+
+*Garis 3 - setting - robux - transaction history*
+🎀Tengok *robux transfer received*
+🎀Limit acc baru *500 sehari / 1k sebulan*
+🎀Limit acc lama *5k sehari / 10k sebulan*
+🎀Naikkan *Get higher limit* dan *Secure email* . Cara ini hanya berlaku di acc lama sahaja.`;
+
+const waLimitUrl = (phone) => `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(LIMIT_MSG)}`;
+
+async function notifyTelegram(env, o) {
+  const text =
+    `🛒 Order baru WynStore\n` +
+    `Roblox: ${o.username}\n` +
+    (o.avatar ? `Display: ${o.avatar.displayName}\nProfil: https://www.roblox.com/users/${o.avatar.id}/profile\n` : "") +
+    `Phone: ${o.phone}\n` +
+    `Robux: ${o.robux}\n` +
+    `Jumlah: RM ${o.total.toFixed(2)}` +
+    (o.code ? `\nPromo: ${o.code}` : "");
+  const buttons = [[{ text: "💬 WhatsApp: Akaun Limit", url: waLimitUrl(o.phone) }]];
+  await tg(env, text, o.avatar && o.avatar.img, buttons);
+}
+
+async function notifyText(env, text, img) { await tg(env, text, img); }
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/\/+$/, "");
+    const m = req.method;
+    if (!path.startsWith("/api/")) {
+      if (url.pathname === "/" || url.pathname === "/index.html") {
+        return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+      }
+      return env.ASSETS ? env.ASSETS.fetch(req) : fail("Tak jumpa", 404);
+    }
+    const db = env.DB;
+    if (!db) return fail("Database D1 belum disambung (binding DB).", 500);
+    try {
+      await init(db);
+
+      // ===== Public =====
+      if (path === "/api/state" && m === "GET") {
+        const cfg = await getCfg(db);
+        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db) });
+      }
+
+      if (path === "/api/avatar" && m === "GET") {
+        const r = await robloxLookup(url.searchParams.get("u"));
+        if (!r) return fail("Tak dapat semak Roblox sekarang.", 502);
+        if (r.notFound) return json({ found: false });
+        return json({ found: true, name: r.name, displayName: r.displayName, img: r.img });
+      }
+
+      // Semak order: no invois / no phone / username (info terhad sahaja)
+      if (path === "/api/lookup" && m === "GET") {
+        const q = clean(url.searchParams.get("q"), 40).replace(/^@/, "");
+        if (q.length < 3) return fail("Masukkan sekurang-kurangnya 3 aksara.");
+        const digits = q.replace(/\D/g, "");
+        const last9 = digits.length >= 9 ? digits.slice(-9) : "";
+        const r = await db.prepare(
+          "SELECT id, status, robux, ts FROM orders WHERE id = ?1 COLLATE NOCASE OR username = ?1 COLLATE NOCASE " +
+          "OR (?2 != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(phone,'-',''),' ',''),'+',''),-9) = ?2) ORDER BY ts DESC LIMIT 5"
+        ).bind(q, last9).all();
+        return json(r.results);
+      }
+
+      // Kod promo yang admin tekan "Paparkan" (kod lain kekal tersembunyi tapi masih sah)
+      if (path === "/api/promos" && m === "GET") {
+        const r = await db.prepare("SELECT code, discount FROM promos WHERE shown = 1 AND (expires = '' OR expires >= ?) ORDER BY code").bind(myt().date).all();
+        return json(r.results);
+      }
+
+      if (path === "/api/promo" && m === "POST") {
+        const r = await checkPromo(db, (await body(req)).code);
+        return r.error ? fail(r.error) : json(r);
+      }
+
+      if (path === "/api/order" && m === "POST") {
+        const b = await body(req);
+        let username = clean(b.username, 40).replace(/^@/, ""); const phone = clean(b.phone, 20);
+        const robux = Math.floor(+b.robux);
+        const receipt = String(b.receipt || "");
+        if (!username || !phone) return fail("Sila lengkapkan maklumat.");
+        if (!(Number.isInteger(+b.robux) && robux >= 10 && robux <= 1000000)) return fail("Minimum 10 Robux.");
+        if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt) || receipt.length > 700000) return fail("Resit tidak sah / terlalu besar.");
+        const cfg = await getCfg(db);
+        if (!isOpen(cfg)) return fail("Maaf, kedai sedang tutup.");
+
+        // Semak username di Roblox (server-side). Tak jumpa = tolak; Roblox down = teruskan tanpa avatar.
+        const avatar = await robloxLookup(username);
+        if (avatar && avatar.notFound) return fail("Username Roblox tidak dijumpai. Sila semak ejaan.");
+        if (avatar) username = avatar.name;
+
+        let code = "", disc = 0;
+        if (b.promo) {
+          const p = await checkPromo(db, b.promo);
+          if (p.error) return fail(p.error);
+          code = p.code; disc = p.discount;
+        }
+        const total = Math.round(price(robux) * (1 - disc / 100) * 100) / 100;
+
+        // tolak stok secara atomik
+        const upd = await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) - ?1 AS TEXT) WHERE k='stock' AND CAST(v AS INTEGER) >= ?1").bind(robux).run();
+        if (!upd.meta.changes) return fail("Stok tidak cukup.");
+        const id = "o" + Date.now().toString(36) + crypto.randomUUID().slice(0, 6);
+        try {
+          await db.prepare("INSERT INTO orders (id,username,phone,robux,total,promo,status,receipt,ts) VALUES (?,?,?,?,?,?,?,?,?)")
+            .bind(id, username, phone, robux, total, code, "Diproses", receipt, Date.now()).run();
+        } catch (e) {
+          await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(robux).run();
+          throw e;
+        }
+
+        // Hantar notification ke Telegram
+        await notifyTelegram(env, { username, phone, robux, total, code, avatar });
+
+        return json({ id, total });
+      }
+
+      let mm;
+      if ((mm = path.match(/^\/api\/order\/([\w-]+)$/)) && m === "GET") {
+        const o = await db.prepare("SELECT status, robux FROM orders WHERE id=?").bind(mm[1]).first();
+        return o ? json(o) : fail("Order tak jumpa", 404);
+      }
+
+      // Customer hantar username baru bila order status Limit
+      if ((mm = path.match(/^\/api\/order\/([\w-]+)\/username$/)) && m === "POST") {
+        let u = clean((await body(req)).username, 40).replace(/^@/, "");
+        if (!u) return fail("Sila isi username.");
+        const av = await robloxLookup(u);
+        if (av && av.notFound) return fail("Username Roblox tidak dijumpai.");
+        if (av) u = av.name;
+        const o = await db.prepare("SELECT username, robux FROM orders WHERE id=?").bind(mm[1]).first();
+        if (!o) return fail("Order tak jumpa", 404);
+        const upd = await db.prepare("UPDATE orders SET username=?, status='Diproses' WHERE id=? AND status='Limit'").bind(u, mm[1]).run();
+        if (!upd.meta.changes) return fail("Order ini tidak perlu tukar username.");
+        await notifyText(env, `🔁 Customer hantar semula (selepas Limit)\nUsername baru: ${u}\nUsername lama: ${o.username}\nRobux: ${o.robux}` + (av ? `\nProfil: https://www.roblox.com/users/${av.id}/profile` : ""), av && av.img);
+        return json({ ok: true });
+      }
+
+      if (path === "/api/rating" && m === "GET") {
+        const r = await db.prepare("SELECT COUNT(*) AS n, AVG(stars) AS a FROM reviews").first();
+        return json({ count: r.n || 0, avg: r.a ? Math.round(r.a * 10) / 10 : 0 });
+      }
+
+      if (path === "/api/reviews" && m === "GET") {
+        const r = await db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 100").all();
+        return json(r.results);
+      }
+      if (path === "/api/reviews" && m === "POST") {
+        const b = await body(req);
+        const text = clean(b.text, 300);
+        const stars = Math.min(5, Math.max(1, Math.floor(+b.stars) || 5));
+        const photo = String(b.photo || "");
+        if (!text) return fail("Tulis review dahulu.");
+        if (photo && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 300000)) return fail("Gambar tak sah / terlalu besar.");
+        // nama auto dari order pembeli (username Roblox, di-mask)
+        let name = "";
+        const oid = String(b.order || "");
+        if (/^[\w-]+$/.test(oid)) {
+          const o = await db.prepare("SELECT username FROM orders WHERE id=?").bind(oid).first();
+          if (o) name = maskName(o.username);
+        }
+        await db.prepare("INSERT INTO reviews (stars,text,ts,photo,name) VALUES (?,?,?,?,?)").bind(stars, text, Date.now(), photo, name).run();
+        return json({ ok: true });
+      }
+
+      // Gambar review
+      if ((mm = path.match(/^\/api\/review\/(\d+)\/photo$/)) && m === "GET") {
+        const o = await db.prepare("SELECT photo FROM reviews WHERE id=?").bind(+mm[1]).first();
+        if (!o || !o.photo) return fail("Tak jumpa", 404);
+        return dataUrlResponse(o.photo, "public, max-age=86400");
+      }
+
+      // Bukti jualan (public)
+      if (path === "/api/proofs" && m === "GET") {
+        const r = await db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 30").all();
+        return json(r.results);
+      }
+      if ((mm = path.match(/^\/api\/proof\/(\d+)\/photo$/)) && m === "GET") {
+        const o = await db.prepare("SELECT photo FROM proofs WHERE id=?").bind(+mm[1]).first();
+        if (!o || !o.photo) return fail("Tak jumpa", 404);
+        return dataUrlResponse(o.photo, "public, max-age=86400");
+      }
+
+      // ===== Admin =====
+      if (path === "/api/admin/login" && m === "POST") {
+        if (!env.ADMIN_PASSWORD) return fail("ADMIN_PASSWORD belum diset di Cloudflare.", 503);
+        const pw = String((await body(req)).password || "");
+        const ok = same(await hmac(env.ADMIN_PASSWORD, "login"), await hmac(pw, "login")) && pw.length > 0;
+        if (!ok) return fail("Password salah.", 401);
+        return json({ token: await makeToken(env) });
+      }
+
+      if (path.startsWith("/api/admin/")) {
+        if (!(await isAdmin(req, env))) return fail("Tidak dibenarkan", 401);
+
+        if (path === "/api/admin/data" && m === "GET") {
+          const [cfg, stock, promos, orders, reviews, proofs, sales, noteRow] = await Promise.all([
+            getCfg(db), getStock(db),
+            db.prepare("SELECT code, discount, expires, shown FROM promos ORDER BY code").all(),
+            db.prepare("SELECT id, username, phone, robux, total, promo, status, ts FROM orders ORDER BY ts DESC LIMIT 100").all(),
+            db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
+            db.prepare("SELECT id, caption, ts FROM proofs ORDER BY ts DESC LIMIT 50").all(),
+            db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE status='Siap' AND COALESCE(renewed,0)=0").first(),
+            db.prepare("SELECT v FROM kv WHERE k='note'").first(),
+          ]);
+          return json({ config: cfg, stock, promos: promos.results, orders: orders.results, reviews: reviews.results, proofs: proofs.results, sales, note: noteRow ? noteRow.v : "" });
+        }
+
+        if (path === "/api/admin/stock" && m === "POST") {
+          const n = Math.floor(+(await body(req)).left);
+          if (!(n >= 0)) return fail("Nombor tak sah");
+          await db.prepare("UPDATE kv SET v=? WHERE k='stock'").bind(String(n)).run();
+          return json({ ok: true });
+        }
+
+        // Renew rekod jualan: order tak dipadam, cuma tak dikira lagi dalam jumlah
+        if (path === "/api/admin/sales/renew" && m === "POST") {
+          await db.prepare("UPDATE orders SET renewed=1 WHERE status='Siap'").run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/note" && m === "POST") {
+          const text = String((await body(req)).text ?? "").slice(0, 5000);
+          await db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES ('note',?)").bind(text).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/config" && m === "POST") {
+          const b = await body(req);
+          const cur = await getCfg(db);
+          const cfg = {
+            open: validTime(b.open) ? b.open : cur.open,
+            close: validTime(b.close) ? b.close : cur.close,
+            closed: !!b.closed,
+            always: !!b.always,
+          };
+          await db.prepare("UPDATE kv SET v=? WHERE k='config'").bind(JSON.stringify(cfg)).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/promo" && m === "POST") {
+          const b = await body(req);
+          const code = clean(b.code, 40).toUpperCase(), d = +b.discount;
+          const exp = /^\d{4}-\d{2}-\d{2}$/.test(b.expires || "") ? b.expires : "";
+          if (!code || !(d > 0 && d <= 100)) return fail("Kod / diskaun tak sah");
+          await db.prepare("INSERT INTO promos (code,discount,expires) VALUES (?,?,?) ON CONFLICT(code) DO UPDATE SET discount=excluded.discount, expires=excluded.expires").bind(code, d, exp).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/promo-show" && m === "POST") {
+          const b = await body(req);
+          await db.prepare("UPDATE promos SET shown=? WHERE code=?").bind(b.shown ? 1 : 0, clean(b.code, 40).toUpperCase()).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/promo\/(.+)$/)) && m === "DELETE") {
+          await db.prepare("DELETE FROM promos WHERE code=?").bind(decodeURIComponent(mm[1])).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/proof" && m === "POST") {
+          const b = await body(req);
+          const caption = clean(b.caption, 200), photo = String(b.photo || "");
+          if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 600000) return fail("Gambar tak sah / terlalu besar.");
+          await db.prepare("INSERT INTO proofs (caption,photo,ts) VALUES (?,?,?)").bind(caption, photo, Date.now()).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/proof\/(\d+)$/)) && m === "DELETE") {
+          await db.prepare("DELETE FROM proofs WHERE id=?").bind(+mm[1]).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/review\/(\d+)$/)) && m === "DELETE") {
+          await db.prepare("DELETE FROM reviews WHERE id=?").bind(+mm[1]).run();
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/order\/([\w-]+)\/status$/)) && m === "POST") {
+          const s = (await body(req)).status;
+          if (!STATUSES.includes(s)) return fail("Status tak sah");
+          // renewed reset bila status berubah (supaya order yang siap semula dikira balik)
+          await db.prepare("UPDATE orders SET renewed = CASE WHEN status != ?1 THEN 0 ELSE COALESCE(renewed,0) END, status = ?1 WHERE id = ?2").bind(s, mm[1]).run();
+          return json({ ok: true });
+        }
+
+        // Padam order + pulangkan stok (kecuali status Siap)
+        if ((mm = path.match(/^\/api\/admin\/order\/([\w-]+)$/)) && m === "DELETE") {
+          const o = await db.prepare("SELECT robux, status FROM orders WHERE id=?").bind(mm[1]).first();
+          if (!o) return fail("Order tak jumpa", 404);
+          const del = await db.prepare("DELETE FROM orders WHERE id=?").bind(mm[1]).run();
+          if (del.meta.changes && o.status !== "Siap") {
+            await db.prepare("UPDATE kv SET v = CAST(CAST(v AS INTEGER) + ?1 AS TEXT) WHERE k='stock'").bind(o.robux).run();
+          }
+          return json({ ok: true });
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/receipt\/([\w-]+)$/)) && m === "GET") {
+          const o = await db.prepare("SELECT receipt FROM orders WHERE id=?").bind(mm[1]).first();
+          if (!o) return fail("Tak jumpa", 404);
+          return dataUrlResponse(o.receipt, "private, max-age=3600");
+        }
+      }
+
+      return fail("Tak jumpa", 404);
+    } catch (e) {
+      return fail("Ralat server: " + (e && e.message ? e.message : e), 500);
+    }
+  },
+};
