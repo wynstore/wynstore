@@ -37,6 +37,7 @@ input.tm{display:block;width:100%;max-width:100%;min-width:0;height:38px;padding
 const $=s=>document.querySelector(s),app=$("#app");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rm=n=>"RM "+Number(n).toFixed(2);
+const SS=s=>s==="Menunggu"?"Diproses":s;
 const price=n=>Math.round(n*39/10)/100;
 const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
 const isAdmin=()=>location.hash==="#admin";
@@ -145,11 +146,11 @@ $("#go").onclick=async()=>{const er=$("#er");er.textContent="";const n=tt(),f=$(
  }catch(x){er.textContent=x.status?x.message:"Gagal hantar order. Cuba lagi.";$("#go").disabled=false}};
 $("#nw").onclick=()=>{$("#amt").value=10;disc=0;code="";$("#pc").value="";$("#pm").textContent="";total();
  $("#rc").value="";$("#wk").checked=false;$("#er").textContent="";$("#go").disabled=false;$("#nw").style.display="none";scrollTo({top:0,behavior:"smooth"})};
-const CM={Menunggu:"Order anda dalam giliran.",Diproses:"Sedang diproses admin (1 - 10 minit).",Limit:"Akaun anda limit. Sila hubungi admin atau hantar username lain.",Siap:"Robux telah berjaya dihantar 🎀",Ditolak:"Order ditolak. Sila chat admin."};
+const CM={Menunggu:"Sedang diproses admin (1 - 10 minit).",Diproses:"Sedang diproses admin (1 - 10 minit).",Limit:"Akaun anda limit. Sila hubungi admin atau hantar username lain.",Siap:"Robux telah berjaya dihantar 🎀",Ditolak:"Order ditolak. Sila chat admin."};
 const doCheck=async()=>{const q=$("#ck").value.trim(),box=$("#ckr");
  if(q.length<3){box.innerHTML='<div class="e">Masukkan sekurang-kurangnya 3 aksara.</div>';return}
  $("#ckb").disabled=true;box.innerHTML='<div class="m">Mencari...</div>';
- try{const L=await api("lookup?q="+encodeURIComponent(q));
+ try{const L=(await api("lookup?q="+encodeURIComponent(q))).map(o=>({...o,status:SS(o.status)}));
   box.innerHTML=L.length?L.map(o=>`<div class="row"><b>${esc(o.id.toUpperCase())}</b> <span class="b">${esc(o.status)}</span><div class="m">${o.robux} Robux • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"medium",timeStyle:"short"})}</div><div class="m">${esc(CM[o.status]||"")}</div></div>`).join(""):'<div class="e" style="margin-top:6px">Tiada order dijumpai. Semak semula no invois / no phone / username.</div>'
  }catch(e){box.innerHTML='<div class="e">'+esc(e.status?e.message:"Gagal semak. Cuba lagi.")+'</div>'}
  $("#ckb").disabled=false};
@@ -178,8 +179,8 @@ function track(id){const box=$("#stt");if(!box)return;
  let card=box.querySelector('[data-id="'+id+'"]');
  if(!card){card=document.createElement("div");card.className="c";card.dataset.id=id;box.prepend(card)}
  if(tks[id])clearInterval(tks[id]);let lastS="";
- const msg={Menunggu:"🎀 Terima kasih checkout dengan Wynstore. Order anda sekarang dalam status <em>menunggu</em>.",Diproses:"🎀 Order anda sedang diproses oleh admin. Proses mungkin mengambil masa 1 - 10 menit dan mengikut giliran.",Siap:"🎀 Proses penghantaran robux anda telah siap dan berjaya. Jangan lupa datang lagi dan rating review kita 🤭",Limit:"🎀 Maaf, Account roblox anda sedang limit, sila check kembali limit Robux harian anda. Jika masih limit dan ingin hantar ke account yang lain, sila isi username di bawah.",Ditolak:"🎀 Maaf, order anda ditolak. Sila chat admin untuk keterangan lebih lanjut."};
- const poll=async()=>{try{const o=await api("order/"+id);if(o.status===lastS)return;lastS=o.status;
+ const msg={Diproses:"🎀 Terima kasih checkout dengan Wynstore. Order anda sedang diproses oleh admin. Proses mungkin mengambil masa 1 - 10 menit dan mengikut giliran.",Siap:"🎀 Proses penghantaran robux anda telah siap dan berjaya. Jangan lupa datang lagi dan rating review kita 🤭",Limit:"🎀 Maaf, Account roblox anda sedang limit, sila check kembali limit Robux harian anda. Jika masih limit dan ingin hantar ke account yang lain, sila isi username di bawah.",Ditolak:"🎀 Maaf, order anda ditolak. Sila chat admin untuk keterangan lebih lanjut."};
+ const poll=async()=>{try{const o=await api("order/"+id);o.status=SS(o.status);if(o.status===lastS)return;lastS=o.status;
   const amt=(o.status==="Siap"||o.status==="Ditolak")?` <span class="m">${o.robux} Robux</span>`:"";
   card.innerHTML=`<h2>🎀 Status order</h2><span class="b">${esc(o.status)}</span>${amt}<div class="m" style="margin-top:6px">No invois: <b>${esc(id.toUpperCase())}</b></div><div style="margin-top:8px">${msg[o.status]||""}</div>${o.status==="Limit"?`<input class="nu" placeholder="Username Roblox (baru)"><div class="e ne"></div><button class="nb" style="width:100%">Hantar username</button>`:""}`;
   if(o.status==="Limit")card.querySelector(".nb").onclick=async()=>{const nb=card.querySelector(".nb"),ne=card.querySelector(".ne"),u=card.querySelector(".nu").value.trim();ne.textContent="";if(!u)return ne.textContent="Sila isi username.";
@@ -232,11 +233,13 @@ function draw(){const c=D.config,nk=$("#nt")?$("#nt").value:null;sig=D.orders.ma
  document.querySelectorAll("[data-xd]").forEach(b=>b.onclick=()=>confirm("Padam bukti ni?")&&act("admin/proof/"+b.dataset.xd,"DELETE"));
  document.querySelectorAll("[data-rd]").forEach(b=>b.onclick=()=>confirm("Padam review ni?")&&act("admin/review/"+b.dataset.rd,"DELETE"));
  ords();sal()}
-function ords(){const S=["Menunggu","Diproses","Limit","Siap","Ditolak"];
+function ords(){
+ const bt=(o,s)=>`<button class="${SS(o.status)===s?"":"g"}" data-o="${o.id}" data-s="${s}">${s}</button>`;
  $("#ords").innerHTML=D.orders.map(o=>`<div class="row"><b>${esc(o.username)} • ${o.robux} R • ${rm(o.total)}</b>
 <div class="m">${esc(o.phone)} • ${new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})}${o.promo?" • "+esc(o.promo):""}</div>
 <details data-r="${o.id}"><summary class="m">Lihat resit</summary><div></div></details>
-<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.map(s=>`<button class="${o.status===s?"":"g"}" data-o="${o.id}" data-s="${s}">${s}</button>`).join("")}<button class="g" data-od="${o.id}">🗑 Padam</button></div></div>`).join("")||'<div class="m">Tiada order.</div>';
+<div style="display:flex;gap:8px;margin-top:6px">${bt(o,"Diproses")}${bt(o,"Siap")}</div>
+<div style="display:flex;gap:8px;margin-top:8px">${bt(o,"Limit")}${bt(o,"Ditolak")}<button class="g" data-od="${o.id}">🗑 Padam</button></div></div>`).join("")||'<div class="m">Tiada order.</div>';
  document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>act("admin/order/"+b.dataset.o+"/status","POST",{status:b.dataset.s}));
  document.querySelectorAll("[data-od]").forEach(b=>b.onclick=()=>confirm("Padam order ni? Stok dipulangkan kecuali status Siap.")&&act("admin/order/"+b.dataset.od,"DELETE"));
  document.querySelectorAll("details[data-r]").forEach(d=>d.ontoggle=async()=>{if(!d.open||d.dataset.l)return;d.dataset.l=1;
