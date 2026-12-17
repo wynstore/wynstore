@@ -17,6 +17,7 @@ const EXTRA = String.raw`<style>
 .sm{padding:10px 12px}.sm h2{font-size:.95rem;margin-bottom:4px}
 .sm input{padding:7px 10px;margin:3px 0;font-size:16px}.sm button{padding:7px 12px}
 #app{padding-bottom:110px}
+#stt>.c{display:none}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
 #bar>div{max-width:490px;margin:auto}
 </style><script>
@@ -35,7 +36,10 @@ function step(){
  card.insertBefore(pk,row);
  row.insertAdjacentHTML("beforebegin",'<h2>Nak custom robux ?</h2><div class="m">1 Robux - RM 0.039 / Min 10 robux</div>');
  row.nextElementSibling.remove();
- const two=[warn,$("#pfc")],form=[promo,pay,rc,$("#er"),$("#go")],three=form.concat($("#stt"),nw,check);
+ const two=[warn,$("#pfc")],form=[promo,pay,rc,$("#er"),$("#go")],help=document.createElement("div"),three=form.concat($("#stt"),nw,check,help);
+ help.className="c";help.innerHTML='Website bug atau ada masalah dengan order ? Sila contact admin :<br>Wyn : <a href="https://wa.me/601126270494">01126270494</a>';
+ const only=document.createElement("style");app.appendChild(only);
+ const last=()=>{try{return localStorage.getItem("wyn_o")||""}catch(e){return ""}};
  const one=[...app.children].filter(e=>!two.includes(e)&&!three.includes(e));
  two.concat(three).forEach(e=>app.appendChild(e));
  const back=document.createElement("button");back.className="g";back.textContent="⬅️ Kembali";
@@ -61,12 +65,12 @@ function step(){
   show(page+1)};
  back.onclick=()=>show(page-1);
  nw.addEventListener("click",()=>{wk.checked=true;show(1)});
- const done=()=>{show(3);form.forEach(e=>e.classList.add("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block"};
+ const done=()=>{show(3);only.textContent='#stt>.c[data-id="'+last().replace(/[^\w-]/g,"")+'"]{display:block}';form.forEach(e=>e.classList.add("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block"};
  new MutationObserver(()=>{if(nw.style.display==="block"&&!form[0].classList.contains("hide")){try{localStorage.setItem("wyn_p3","1")}catch(e){}done()}}).observe(nw,{attributes:true,attributeFilter:["style"]});
- nw.addEventListener("click",()=>{try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
+ nw.addEventListener("click",()=>{only.textContent="";try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
  sync();show(1);
  let p3="";try{p3=localStorage.getItem("wyn_p3")}catch(e){}
- if(p3&&OL().length)done();
+ if(p3&&last())done();
 }
 const shopLama=shop;
 shop=function(){shopLama();step()};
