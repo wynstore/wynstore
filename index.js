@@ -14,43 +14,59 @@ const EXTRA = String.raw`<style>
 .pk button{background:var(--bg);color:var(--ink);border:2px solid var(--ln);padding:14px 4px}
 .pk button.on{border-color:var(--pk);background:var(--pk2)}
 .hide{display:none!important}
-.c:has(>#acb),.c:has(>#aords),div:has(>#ao),h2:has(+div>#ao){display:none!important}
+.sm{padding:10px 12px}.sm h2{font-size:.95rem;margin-bottom:4px}
+.sm input{padding:7px 10px;margin:3px 0;font-size:16px}.sm button{padding:7px 12px}
 #app{padding-bottom:110px}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
 #bar>div{max-width:490px;margin:auto}
 </style><script>
 function step(){
  if(!$("#amt")||$("#bar"))return;
- const A=$("#amt"),row=A.parentNode,card=row.parentNode,promo=$("#pc").closest(".c"),nw=$("#nw");
+ const A=$("#amt"),row=A.parentNode,card=row.parentNode,box=id=>$(id).closest(".c");
+ const info=box("#un"),warn=box("#wk"),promo=box("#pc"),pay=box("[data-z]"),rc=box("#rc"),check=box("#ck"),nw=$("#nw"),wk=$("#wk");
+ const wa=$('a[href*="wa.me"]');if(wa)wa.parentNode.remove();
+ $("#hrs").parentNode.remove();$("#h24").remove();
+ info.classList.add("sm");promo.classList.add("sm");app.insertBefore(info,card);
+ wk.checked=true;wk.parentNode.classList.add("hide");
  const pk=document.createElement("div");pk.className="pk";
  [10,50,100,300,500,1000].forEach(n=>{const b=document.createElement("button");b.dataset.n=n;
   b.innerHTML="<b>"+n+" Robux</b><br>"+rm(price(n));
   b.onclick=()=>{A.value=n;A.dispatchEvent(new Event("input"))};pk.appendChild(b)});
  card.insertBefore(pk,row);
- row.insertAdjacentHTML("beforebegin",'<h2>Nak custom robux ?</h2><div class="m">1 Robux - RM 0.039 / Min 10 robux</div><div style="margin-top:8px">Berapa robux</div>');
+ row.insertAdjacentHTML("beforebegin",'<h2>Nak custom robux ?</h2><div class="m">1 Robux - RM 0.039 / Min 10 robux</div>');
  row.nextElementSibling.remove();
- const two=[];for(let e=promo;e;e=e.nextElementSibling){two.push(e);if(e===nw)break}
- const one=[...app.children].filter(e=>!two.includes(e)&&e.id!=="stt");
- const back=document.createElement("button");back.className="g hide";back.textContent="⬅️ Kembali";
+ const two=[warn,$("#pfc")],form=[promo,pay,rc,$("#er"),$("#go")],three=form.concat($("#stt"),nw,check);
+ const one=[...app.children].filter(e=>!two.includes(e)&&!three.includes(e));
+ two.concat(three).forEach(e=>app.appendChild(e));
+ const back=document.createElement("button");back.className="g";back.textContent="⬅️ Kembali";
  app.prepend(back);
  const bar=document.createElement("div");bar.id="bar";
  bar.innerHTML='<div class="e" id="be"></div><div class="r"><div><div class="m" id="bn"></div><div class="tot" id="bt"></div></div><button id="nx" style="font-size:1.3rem">➡️</button></div>';
  app.appendChild(bar);
- const show=p=>{one.forEach(e=>e.classList.toggle("hide",p===2));two.forEach(e=>e.classList.toggle("hide",p===1));
-  back.classList.toggle("hide",p===1);$("#nx").classList.toggle("hide",p===2);$("#be").textContent="";scrollTo(0,0)};
+ let page=1;
+ const show=p=>{page=p;[one,two,three].forEach((g,i)=>g.forEach(e=>e.classList.toggle("hide",p!==i+1)));
+  back.classList.toggle("hide",p===1);$("#nx").classList.toggle("hide",p===3);$("#be").textContent="";scrollTo(0,0)};
  const sync=()=>{const n=+A.value;
-  $("#bn").textContent=n+" Robux"+(accOn?" + Account":"");
-  $("#bt").textContent=$("#tot").textContent;$("#be").textContent="";
+  $("#bn").textContent=n+" Robux";$("#bt").textContent=$("#tot").textContent;$("#be").textContent="";
   pk.querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.n===n))};
  new MutationObserver(sync).observe($("#tot"),{childList:true});
  $("#nx").onclick=()=>{const n=+A.value,be=$("#be");
-  if(!st.open)return be.textContent="Maaf, kedai sedang tutup.";
-  if($("#ae").textContent)return be.textContent=$("#ae").textContent;
-  if(n>st.stock)return be.textContent="Stok tidak cukup.";
-  show(2)};
- back.onclick=()=>show(1);
- nw.addEventListener("click",()=>show(1));
+  if(page===1){
+   if(!st.open)return be.textContent="Maaf, kedai sedang tutup.";
+   if($("#ae").textContent)return be.textContent=$("#ae").textContent;
+   if(n>st.stock)return be.textContent="Stok tidak cukup.";
+   if(!$("#un").value.trim()||!$("#ph").value.trim())return be.textContent="Sila isi username dan no phone.";
+   if($("#av .e"))return be.textContent="Username Roblox tidak dijumpai.";
+  }
+  show(page+1)};
+ back.onclick=()=>show(page-1);
+ nw.addEventListener("click",()=>{wk.checked=true;show(1)});
+ const done=()=>{show(3);form.forEach(e=>e.classList.add("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block"};
+ new MutationObserver(()=>{if(nw.style.display==="block"&&!form[0].classList.contains("hide")){try{localStorage.setItem("wyn_p3","1")}catch(e){}done()}}).observe(nw,{attributes:true,attributeFilter:["style"]});
+ nw.addEventListener("click",()=>{try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
  sync();show(1);
+ let p3="";try{p3=localStorage.getItem("wyn_p3")}catch(e){}
+ if(p3&&OL().length)done();
 }
 const shopLama=shop;
 shop=function(){shopLama();step()};
