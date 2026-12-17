@@ -17,7 +17,9 @@ const EXTRA = String.raw`<style>
 .sm{padding:10px 12px}.sm h2{font-size:.95rem;margin-bottom:4px}
 .sm input{padding:7px 10px;margin:3px 0;font-size:16px}.sm button{padding:7px 12px}
 #app{padding-bottom:110px}
-#stt>.c{display:none}
+#stt>.c{display:none;padding:10px 12px;font-size:.85rem}
+#stt h2{font-size:.95rem;margin-bottom:4px}#stt input{padding:7px 10px;font-size:16px}#stt button{padding:7px 12px}
+.lim{white-space:pre-line;font-size:.75rem;line-height:1.4;margin-top:8px;padding-top:8px;border-top:1px dashed var(--ln)}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
 #bar>div{max-width:490px;margin:auto}
 </style><script>
@@ -36,8 +38,21 @@ function step(){
  card.insertBefore(pk,row);
  row.insertAdjacentHTML("beforebegin",'<h2>Nak custom robux ?</h2><div class="m">1 Robux - RM 0.039 / Min 10 robux</div>');
  row.nextElementSibling.remove();
- const two=[warn,$("#pfc")],form=[promo,pay,rc,$("#er"),$("#go")],help=document.createElement("div"),three=form.concat($("#stt"),nw,check,help);
- help.className="c";help.innerHTML='Website bug atau ada masalah dengan order ? Sila contact admin :<br>Wyn : <a href="https://wa.me/601126270494">01126270494</a>';
+ const two=[warn,$("#pfc")],form=[promo,pay,rc,$("#er"),$("#go")],help=document.createElement("div"),rate=document.createElement("div"),three=form.concat($("#stt"),check,help,nw,rate);
+ help.className="c";help.innerHTML='Website bug atau ada masalah dengan order ? Sila contact admin :<br><button class="g" id="hp" style="margin-top:6px;padding:6px 14px;font-size:1.2rem">📲</button><span id="hn" class="hide" style="margin-left:8px">Wyn : <a href="https://wa.me/601126270494">01126270494</a></span>';
+ help.classList.add("sm");check.classList.add("sm");
+ help.querySelector("#hp").onclick=()=>help.querySelector("#hn").classList.toggle("hide");
+ rate.className="c sm";rate.style.display="none";
+ rate.innerHTML='<h2>🎀 RATING</h2><input id="r3s" type="number" min="1" max="5" value="5" aria-label="Bintang 1-5"><textarea id="r3t" rows="2" placeholder="Tulis review" style="font-size:16px"></textarea><div class="m" id="r3m"></div><button id="r3b">Hantar review</button>';
+ const q3=s=>rate.querySelector(s);
+ q3("#r3b").onclick=async()=>{const v=q3("#r3t").value.trim(),m=q3("#r3m");if(!v)return m.textContent="Tulis review dahulu.";
+  q3("#r3b").disabled=true;
+  try{await api("reviews","POST",{stars:+q3("#r3s").value||5,text:v,photo:"",order:last()});q3("#r3t").value="";m.textContent="Terima kasih atas review anda 🎀"}
+  catch(e){m.textContent=e.status?e.message:"Gagal hantar review. Cuba lagi."}
+  q3("#r3b").disabled=false};
+ const LIM='• UP LIMIT ROBUX\nGaris 3 - setting - robux\n\n🎀Limit acc baru 500 sehari / 1k sebulan\n{ Acc baru tak boleh tukar limit }\n🎀Limit acc lama 5k sehari / 10k sebulan\n{ Get higher limit - Secure email }\n\n• CHECK TRANSACTION ROBUX\nGaris 3 - setting - robux - transaction - transfer robux received\n\nCth : Received 390 > boleh topup 110\nCth : Received 930 > boleh topup 70\nCth : Received 2700 > boleh topup 2300\nCth : Received 8900 > boleh topup 1100';
+ new MutationObserver(()=>{$("#stt").querySelectorAll(".nb").forEach(b=>{const c=b.parentNode;if(c.querySelector(".lim"))return;
+  const d=document.createElement("div");d.className="lim";d.textContent=LIM;c.appendChild(d)})}).observe($("#stt"),{childList:true,subtree:true});
  const only=document.createElement("style");app.appendChild(only);
  const last=()=>{try{return localStorage.getItem("wyn_o")||""}catch(e){return ""}};
  const one=[...app.children].filter(e=>!two.includes(e)&&!three.includes(e));
@@ -65,9 +80,9 @@ function step(){
   show(page+1)};
  back.onclick=()=>show(page-1);
  nw.addEventListener("click",()=>{wk.checked=true;show(1)});
- const done=()=>{show(3);only.textContent='#stt>.c[data-id="'+last().replace(/[^\w-]/g,"")+'"]{display:block}';form.forEach(e=>e.classList.add("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block"};
+ const done=()=>{show(3);only.textContent='#stt>.c[data-id="'+last().replace(/[^\w-]/g,"")+'"]{display:block}';form.forEach(e=>e.classList.add("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block";rate.style.display=""};
  new MutationObserver(()=>{if(nw.style.display==="block"&&!form[0].classList.contains("hide")){try{localStorage.setItem("wyn_p3","1")}catch(e){}done()}}).observe(nw,{attributes:true,attributeFilter:["style"]});
- nw.addEventListener("click",()=>{only.textContent="";try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
+ nw.addEventListener("click",()=>{only.textContent="";rate.style.display="none";try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
  sync();show(1);
  let p3="";try{p3=localStorage.getItem("wyn_p3")}catch(e){}
  if(p3&&last())done();
