@@ -38,7 +38,11 @@ function step(){
  card.insertBefore(pk,row);
  row.insertAdjacentHTML("beforebegin",'<h2>Nak custom robux ?</h2><div class="m">1 Robux - RM 0.039 / Min 10 robux</div>');
  row.nextElementSibling.remove();
- const two=[warn,$("#pfc")],form=[promo,pay,rc,$("#er"),$("#go")],help=document.createElement("div"),rate=document.createElement("div"),three=form.concat($("#stt"),check,help,nw,rate);
+ /* page 1: buang borang review (kekal senarai review sahaja) */
+ $("#rt").parentNode.remove();$("#rv").remove();$("#rp").nextElementSibling.remove();$("#rp").remove();$("#re").remove();$("#rs").remove();
+ /* Quick Question pindah ke page 2 (bawah warning), Bukti jualan dibuang */
+ const qq=$("details.q").closest(".c");$("#pfc").remove();
+ const two=[warn,qq],form=[promo,pay,rc,$("#er"),$("#go")],help=document.createElement("div"),rate=document.createElement("div"),post=[check,help],all=form.concat($("#stt"),check,help,nw,rate),three=all.filter(e=>!post.includes(e));
  help.className="c";help.innerHTML='Website bug atau ada masalah dengan order ? Sila contact admin :<br><button class="g" id="hp" style="margin-top:6px;padding:6px 14px;font-size:1.2rem">📲</button><span id="hn" class="hide" style="margin-left:8px">Wyn : <a href="https://wa.me/601126270494">01126270494</a></span>';
  help.classList.add("sm");check.classList.add("sm");
  help.querySelector("#hp").onclick=()=>help.querySelector("#hn").classList.toggle("hide");
@@ -55,8 +59,9 @@ function step(){
   const d=document.createElement("div");d.className="lim";d.textContent=LIM;c.appendChild(d)})}).observe($("#stt"),{childList:true,subtree:true});
  const only=document.createElement("style");app.appendChild(only);
  const last=()=>{try{return localStorage.getItem("wyn_o")||""}catch(e){return ""}};
- const one=[...app.children].filter(e=>!two.includes(e)&&!three.includes(e));
- two.concat(three).forEach(e=>app.appendChild(e));
+ const one=[...app.children].filter(e=>!two.includes(e)&&!three.includes(e)&&!post.includes(e));
+ two.concat(all).forEach(e=>app.appendChild(e));
+ post.forEach(e=>e.classList.add("hide")); /* Check order + Contact admin: keluar lepas place order sahaja */
  const back=document.createElement("button");back.className="g";back.textContent="⬅️ Kembali";
  app.prepend(back);
  const bar=document.createElement("div");bar.id="bar";
@@ -80,9 +85,9 @@ function step(){
   show(page+1)};
  back.onclick=()=>show(page-1);
  nw.addEventListener("click",()=>{wk.checked=true;show(1)});
- const done=()=>{show(3);only.textContent='#stt>.c[data-id="'+last().replace(/[^\w-]/g,"")+'"]{display:block}';form.forEach(e=>e.classList.add("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block";rate.style.display=""};
+ const done=()=>{show(3);only.textContent='#stt>.c[data-id="'+last().replace(/[^\w-]/g,"")+'"]{display:block}';form.forEach(e=>e.classList.add("hide"));post.forEach(e=>e.classList.remove("hide"));back.classList.add("hide");bar.classList.add("hide");nw.style.display="block";rate.style.display=""};
  new MutationObserver(()=>{if(nw.style.display==="block"&&!form[0].classList.contains("hide")){try{localStorage.setItem("wyn_p3","1")}catch(e){}done()}}).observe(nw,{attributes:true,attributeFilter:["style"]});
- nw.addEventListener("click",()=>{only.textContent="";rate.style.display="none";try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
+ nw.addEventListener("click",()=>{only.textContent="";rate.style.display="none";post.forEach(e=>e.classList.add("hide"));try{localStorage.removeItem("wyn_p3")}catch(e){}bar.classList.remove("hide")});
  sync();show(1);
  let p3="";try{p3=localStorage.getItem("wyn_p3")}catch(e){}
  if(p3&&last())done();
