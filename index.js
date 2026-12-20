@@ -685,6 +685,16 @@ step();
  var sh5=shop;shop=function(){sh5();fixUI5()};
  fixUI5();
 })();
+
+/* ===== PATCH 6: kad Store Open/Close tak tertutup, buang maklumat order di page bayaran ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent=
+  "html body .hero{margin-bottom:12px!important}"
+  +"html body .hero+*{position:relative;z-index:2}"
+  +"html body #xsum{display:none!important}";
+ document.head.appendChild(s);
+})();
 </script>`;
 
 let inited = false;
