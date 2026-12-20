@@ -1,5 +1,5 @@
 // WynStore API - Cloudflare Worker + D1
-// Laman web dihidang terus dari Worker ni. Gambar (logo/qr) dari folder public/ via ASSETS.
+// Laman web dihidang terus dari Worker ni. Gambar (logo/qr/banner) dari folder public/ via ASSETS.
 
 // RM 0.39 / 10 Robux = RM 0.039 / Robux (dibundar ke sen)
 const STATUSES = ["Menunggu", "Diproses", "Limit", "Siap", "Ditolak"];
@@ -344,6 +344,73 @@ step();
   if(lo&&ids.indexOf(lo)<0)ids.push(lo);
   ids.forEach(function(i){track(i)});
  }
+})();
+
+/* ===== PATCH 2: banner penuh, teks intro, custom robux ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent="body{overflow-x:hidden}"
+  +".hero{position:relative;width:100vw;margin-left:calc(50% - 50vw);margin-top:6px}"
+  +".hero>img{display:block;width:100%!important;height:46vw!important;max-height:380px;object-fit:cover;object-position:center top;border-radius:0!important;margin:0!important;border:0!important}"
+  +".hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:60%;pointer-events:none;background:linear-gradient(to bottom,rgba(253,233,239,0),var(--bg));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 65%);mask-image:linear-gradient(to bottom,transparent,#000 65%)}"
+  +".cst{border:2px dashed var(--ln);border-radius:24px;padding:14px;margin:14px 0 8px;background:var(--bg);text-align:center}"
+  +".cst h2{color:var(--pk);font-size:1rem;margin:0 0 10px}"
+  +".cst .r{gap:10px;justify-content:center}"
+  +".cst #mn,.cst #pl{flex:0 0 48px;width:48px;height:48px;padding:0;border-radius:50%;font-size:1.5rem;line-height:1}"
+  +".cst #amt{flex:1;min-width:0;height:48px;margin:0;text-align:center;font-size:1.3rem;font-weight:800;color:var(--pk);background:#fff;border:2px solid var(--pk);border-radius:99px;-moz-appearance:textfield}"
+  +"#amt::-webkit-outer-spin-button,#amt::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}";
+ document.head.appendChild(s);
+
+ function fixUI2(){
+  if(isAdmin()||!$("#amt"))return;
+
+  /* buang tajuk WynStore besar, tukar ayat intro */
+  var h1=app.querySelector(":scope>h1");if(h1)h1.remove();
+  var p=app.querySelector(":scope>p");
+  if(p&&!p.dataset.n){p.dataset.n=1;p.className="m";p.style.cssText="text-align:center;margin:8px 0";
+   p.innerHTML="WynStore merupakan website digital topup robux. Kita hanya menyediakan khidmat via <b>username</b> sahaja. Pembayaran yang mudah dengan menggunakan qr duitnow atau qr touch n go. Selamat Shopping 🥳"}
+
+  /* banner penuh, separuh atas, bawah blur */
+  var im=app.querySelector(":scope>img[alt=WynStore]");
+  if(im){im.src="/banner.jpg";var w=document.createElement("div");w.className="hero";im.replaceWith(w);w.appendChild(im)}
+
+  /* custom robux: buang ayat harga, cantikkan */
+  var pi=$("#pinfo");if(pi)pi.remove();
+  var h=[].slice.call(app.querySelectorAll("h2")).filter(function(x){return /custom robux|Custom nilai/i.test(x.textContent)})[0];
+  if(h&&!h.closest(".cst")){
+   h.textContent="Custom nilai robux dibawah";
+   var row=$("#amt").parentNode,b=document.createElement("div");b.className="cst";
+   h.parentNode.insertBefore(b,h);b.appendChild(h);b.appendChild(row)}
+ }
+ var sh2=shop;shop=function(){sh2();fixUI2()};
+ fixUI2();
+})();
+
+/* ===== PATCH 3: banner full atas, header duduk atas gambar ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent=
+  /* buang padding atas supaya gambar boleh sampai tepi skrin */
+  ":root{padding-top:0!important}"
+  +"#app{padding-top:0!important}"
+  +".hero{position:relative;width:100vw;margin:0 0 -40px calc(50% - 50vw)!important;z-index:0}"
+  +".hero>img{width:100%!important;height:calc(62vw + env(safe-area-inset-top,0px))!important;max-height:460px;object-fit:cover;object-position:center top;display:block;border-radius:0!important;margin:0!important}"
+  +".hero::after{height:55%!important;background:linear-gradient(to bottom,rgba(253,233,239,0),var(--bg))!important}"
+  /* header terapung atas gambar */
+  +"#hdr{position:fixed!important;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 8px)!important;margin:0 auto!important;width:calc(100% - 32px);max-width:488px;z-index:60}"
+  +"#hdr .bar{box-shadow:0 6px 18px rgba(232,98,143,.25)}"
+  /* ruang bawah gambar sebelum teks intro */
+  +".hero+p{position:relative;z-index:1;padding-top:6px}";
+ document.head.appendChild(s);
+
+ function fixUI3(){
+  if(isAdmin())return;
+  /* pastikan hero jadi anak pertama #app, header tak ambil ruang (sebab fixed) */
+  var hero=app.querySelector(":scope>.hero");
+  if(hero&&app.firstElementChild!==hero)app.prepend(hero);
+ }
+ var sh3=shop;shop=function(){sh3();fixUI3()};
+ fixUI3();
 })();
 </script>`;
 
