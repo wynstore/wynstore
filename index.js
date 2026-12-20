@@ -412,6 +412,279 @@ step();
  var sh3=shop;shop=function(){sh3();fixUI3()};
  fixUI3();
 })();
+
+/* ===== PATCH 4: nama cantik, buang intro, UI cantik, robux kecil, bahasa Malay/English ===== */
+(function(){
+ var FOOT_MS="Terima kasih kerana menyokong dan beli dengan WynStore. Kami amat hargai pembelian anda sepenuhnya. Jangan lupa berikan rating yang jujur supaya kami boleh perbaiki dengan lebih baik🎀";
+ var LIM_EN="• INCREASE ROBUX LIMIT\nThree-line menu - Settings - Robux\n\n🎀New account limit: 500 per day / 1k per month\n{ New accounts can't change the limit }\n🎀Old account limit: 5k per day / 10k per month\n{ Get higher limit - Secure email }\n\n• CHECK ROBUX TRANSACTIONS\nThree-line menu - Settings - Robux - Transactions - Transfer Robux received\n\nEx: Received 390 > can top up 110\nEx: Received 930 > can top up 70\nEx: Received 2700 > can top up 2300\nEx: Received 8900 > can top up 1100";
+
+ /* ---------- CSS ---------- */
+ var s=document.createElement("style");
+ s.textContent=
+  "html body{background:linear-gradient(180deg,var(--bg) 0%,#fff3f7 45%,var(--bg) 100%);min-height:100vh}"
+  +"html body .c{border-radius:24px;box-shadow:0 8px 22px rgba(232,98,143,.10);background:var(--card);border:1px solid var(--ln)}"
+  +"html body .c h2{font-weight:800;letter-spacing:.2px}"
+  +"html body button{border-radius:14px;transition:transform .12s}"
+  +"html body button:active{transform:scale(.97)}"
+  +"html body button:not(.g){background:linear-gradient(135deg,#f58bb0,#e8628f);box-shadow:0 4px 12px rgba(232,98,143,.28)}"
+  +"html body button.g{background:var(--pk2);box-shadow:none}"
+  +"html body input:not([type=checkbox]):not([type=radio]):not([type=file]),html body textarea{background:#fff;border:1.5px solid var(--ln);border-radius:14px}"
+  +"html body input:focus,html body textarea:focus{outline:0;border-color:var(--pk);box-shadow:0 0 0 3px rgba(232,98,143,.18)}"
+  +"html body input[type=file]{border:1.5px dashed var(--pk);background:#fff;padding:12px;border-radius:14px}"
+  +"html body .b{background:linear-gradient(135deg,#fde0ea,#f9c6d4);font-weight:700}"
+  +"html body details.q summary{font-weight:700}"
+  +"html body #bar{background:rgba(255,247,249,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:22px 22px 0 0;box-shadow:0 -8px 24px rgba(232,98,143,.14);border-top:0}"
+  +"html body #nx{border-radius:99px;padding:12px 28px}"
+  /* nama header */
+  +"html body #hdr .nm{font-weight:400;font-size:1.6rem;line-height:1;letter-spacing:.5px;text-shadow:0 1px 0 #fff,0 3px 8px rgba(232,98,143,.25)}"
+  /* menu bahasa */
+  +"html body #hdr .mn .lg{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px dashed var(--ln);font-weight:600;cursor:pointer}"
+  +"html body #hdr .mn .lg span{padding:4px 12px;border-radius:99px;opacity:.6}"
+  +"html body #hdr .mn .lg span.on{background:var(--pk2);color:var(--pk);opacity:1;font-weight:800}"
+  +"html body #hdr .mn .lg i{font-style:normal;opacity:.5}"
+  /* kad selepas banner (intro dah dibuang) */
+  +"html body .hero+*{position:relative;z-index:1}"
+  /* page robux lebih kecil */
+  +"html body .rb{padding:10px 12px}"
+  +"html body .rb>h2{font-size:.95rem;margin-bottom:6px}"
+  +"html body .rb .tot{font-size:1.1rem}"
+  +"html body .pk{gap:8px;margin-bottom:8px}"
+  +"html body .pk button{padding:8px 4px;font-size:.9rem;line-height:1.25;border-radius:16px;background:#fff;color:var(--ink);border:2px solid var(--ln);box-shadow:none}"
+  +"html body .pk button.on{border-color:var(--pk);background:var(--pk2);box-shadow:0 4px 12px rgba(232,98,143,.22)}"
+  +"html body .cst{padding:10px;margin:8px 0 4px;border-radius:20px}"
+  +"html body .cst h2{font-size:.9rem;margin:0 0 8px}"
+  +"html body .cst #mn,html body .cst #pl{flex:0 0 40px;width:40px;height:40px;font-size:1.25rem}"
+  +"html body .cst #amt{height:40px;font-size:1.1rem}"
+  +"html body .ft{text-align:center;font-size:.85rem;line-height:1.5;padding:0 8px}";
+ document.head.appendChild(s);
+
+ /* ---------- Bahasa ---------- */
+ var lang="";try{lang=localStorage.getItem("wyn_lang")||""}catch(e){}
+ if(!lang){var nl=(navigator.language||"ms").toLowerCase();lang=/^(ms|id|en)/.test(nl)?"ms":"en"}
+ var store=new WeakMap();
+ var EN={
+  "Noted & Warning":"Notes & Warnings",
+  "Quick Question":"FAQ",
+  "Whatsapp Admin":"WhatsApp Admin",
+  "✕ Tutup":"✕ Close",
+  "Tak perlu login. Cari guna salah satu daripada ini.":"No login needed. Search using any of these.",
+  "Sila baca sebelum membuat sebarang pembayaran.":"Please read before making any payment.",
+  "Soalan yang selalu ditanya.":"Frequently asked questions.",
+  "Mencari...":"Searching...",
+  "Masukkan sekurang-kurangnya 3 aksara.":"Enter at least 3 characters.",
+  "Tiada order dijumpai. Semak semula no invois / no phone / username.":"No orders found. Please recheck the invoice no. / phone no. / username.",
+  "Gagal semak. Cuba lagi.":"Check failed. Please try again.",
+  "Sedang diproses admin (1 - 10 minit).":"Being processed by admin (1 - 10 minutes).",
+  "Akaun anda limit. Sila hubungi admin atau hantar username lain.":"Your account is limited. Please contact admin or send another username.",
+  "Robux telah berjaya dihantar 🎀":"Robux has been sent successfully 🎀",
+  "Order ditolak. Sila chat admin.":"Order rejected. Please chat with admin.",
+  "Robux tak masuk atau account roblox limit ?":"Robux not received or Roblox account limited?",
+  "Sila chat admin untuk pertanyaan. Admin akan balas secepat yang mungkin. Terima kasih":"Please chat with admin for any enquiries. Admin will reply as soon as possible. Thank you",
+  "Diproses":"Processing","Siap":"Done","Ditolak":"Rejected",
+  "Custom nilai robux dibawah":"Custom robux amount below",
+  "Minimum 10 Robux (nombor bulat sahaja)":"Minimum 10 Robux (whole numbers only)",
+  "Mencari akaun...":"Searching account...",
+  "Username tidak dijumpai.":"Username not found.",
+  "Tak dapat semak avatar sekarang.":"Can't check avatar right now.",
+  "🎀 Maklumat order":"🎀 Order info",
+  "• No invoice :":"• Invoice no. :",
+  "• No phone :":"• Phone no. :",
+  "Dijana selepas place order":"Generated after placing order",
+  "🎀 Code Promo":"🎀 Promo Code",
+  "🎟️ Kod promo:":"🎟️ Promo codes:",
+  "Kod tidak sah":"Invalid code",
+  "Kod sudah tamat":"Code has expired",
+  "Masukkan kod promo":"Enter a promo code",
+  "Tekan gambar untuk besarkan":"Tap image to enlarge",
+  "Wajib upload resit untuk elak penipuan.":"Receipt upload is required to prevent fraud.",
+  "Maaf, kedai sedang tutup.":"Sorry, the store is currently closed.",
+  "Sila lengkapkan jumlah & maklumat.":"Please complete the amount & details.",
+  "Username Roblox tidak dijumpai. Sila semak ejaan.":"Roblox username not found. Please check the spelling.",
+  "Username Roblox tidak dijumpai.":"Roblox username not found.",
+  "Stok tidak cukup.":"Not enough stock.",
+  "Sila upload resit bayaran.":"Please upload your payment receipt.",
+  "Sila tick warning dahulu.":"Please tick the warning first.",
+  "Gagal hantar order. Cuba lagi.":"Failed to place order. Please try again.",
+  "Sila isi username dan no phone.":"Please fill in your username and phone number.",
+  "Resit tidak sah / terlalu besar.":"Invalid receipt / file too large.",
+  "🎀 Status order":"🎀 Order status",
+  "🎀 Terima kasih checkout dengan Wynstore. Order anda sedang diproses oleh admin. Proses mungkin mengambil masa 1 - 10 menit dan mengikut giliran.":"🎀 Thank you for checking out with WynStore. Your order is being processed by admin. This may take 1 - 10 minutes and follows the queue.",
+  "🎀 Proses penghantaran robux anda telah siap dan berjaya. Jangan lupa datang lagi dan rating review kita 🤭":"🎀 Your Robux delivery is complete and successful. Don't forget to come again and rate and review us 🤭",
+  "🎀 Maaf, Account roblox anda sedang limit, sila check kembali limit Robux harian anda. Jika masih limit dan ingin hantar ke account yang lain, sila isi username di bawah.":"🎀 Sorry, your Roblox account is currently limited. Please check your daily Robux limit again. If it is still limited and you want to send to another account, please enter the username below.",
+  "🎀 Maaf, order anda ditolak. Sila chat admin untuk keterangan lebih lanjut.":"🎀 Sorry, your order was rejected. Please chat with admin for more details.",
+  "Hantar username":"Submit username",
+  "Sila isi username.":"Please enter a username.",
+  "Gagal. Cuba lagi.":"Failed. Please try again.",
+  "Order ini tidak perlu tukar username.":"This order doesn't need a username change.",
+  "Website bug atau ada masalah dengan order ? Sila contact admin :":"Website bug or a problem with your order? Please contact admin:",
+  "Hantar review":"Submit review",
+  "Tulis review dahulu.":"Write a review first.",
+  "Terima kasih atas review anda 🎀":"Thank you for your review 🎀",
+  "Gagal hantar review. Cuba lagi.":"Failed to submit review. Please try again.",
+  "🎀 Rating & review":"🎀 Rating & reviews",
+  "Belum ada review":"No reviews yet",
+  "Tutup ▲":"Close ▲",
+  "Sekadar Pemberitahuan 💢":"Just a Reminder 💢",
+  "Jika anda place order diatas waktu jam 12 malam, order anda akan diproses besok pagi.":"If you place an order after 12 midnight, it will be processed tomorrow morning.",
+  "Terima kasih dan selamat malam 🌚":"Thank you and good night 🌚",
+  "Faham":"Got it",
+  "Terima kasih kerana menyokong dan beli dengan WynStore. Kami amat hargai pembelian anda sepenuhnya. Jangan lupa berikan rating yang jujur supaya kami boleh perbaiki dengan lebih baik🎀":"Thank you for supporting and buying from WynStore. We truly appreciate your purchase. Please leave an honest rating so we can improve even better🎀",
+  "🎀 Warning dan Policy Return":"🎀 Warning & Return Policy",
+  "Sila baca sebelum membuat sebarang pembayaran 😊 Jika anda tidak membaca dan terus bayar itu tanda anda setuju dengan syarat kami.":"Please read before making any payment 😊 If you pay without reading, it means you agree to our terms.",
+  "• Sudah verfikasi wajah dan umur":"• Face and age verification completed",
+  "• Semak transfer limit":"• Check your transfer limit",
+  "• Acc select / kids harus ada parental control untuk terima robux anda.":"• Select / kids accounts must have parental control to receive your Robux.",
+  "• Jika anda beli lebih dari 500R, sila check limit Robux anda dahulu. Kami tidak akan dapat memproses jika akaun anda dalam keadaan limit.":"• If you buy more than 500R, please check your Robux limit first. We cannot process the order if your account is limited.",
+  "🎀 Policy Return":"🎀 Return Policy",
+  "• Jika kesalahan username datang daripada anda, kami tidak bertanggungjawab atas pulangan wang.":"• If the username mistake is yours, we are not responsible for refunds.",
+  "• Jika kesalahan daripada pihak kami, kami akan memulangkan sepenuhnya.":"• If the mistake is on our side, we will refund in full.",
+  "Adakah anda perlukan kata laluan saya?":"Do you need my password?",
+  "Kami tidak memerlukan kata laluan anda. Proses kami hanya untuk pembelian via username sahaja.":"We do not need your password. Our process is only for purchases via username.",
+  "Kenapa Pengesahan 2 Langkah mesti dihidupkan?":"Why must 2-Step Verification be turned on?",
+  "Ia melindungi akaun anda, dan penjual memerlukannya untuk menghantar. Roblox juga mengehadkan jumlah Robux yang boleh diterima setiap hari dan bulan.":"It protects your account, and the seller needs it to send. Roblox also limits the amount of Robux you can receive each day and month.",
+  "Akaun saya bawah 16 tahun. Boleh saya tambah nilai?":"My account is under 16. Can I add funds?",
+  "Boleh, tetapi sesetengah akaun bawah 16 tahun perlu Kawalan Ibu Bapa dipautkan kepada ibu bapa sebelum boleh menerima Robux.":"Yes, but some accounts under 16 need Parental Controls linked to a parent before they can receive Robux.",
+  "Bagaimana jika Robux saya tidak sampai?":"What if my Robux doesn't arrive?",
+  "Screenshot robux transfer anda dan sila laporkan ke admin dalam masa 24jam, anda akan dibayar balik jika ia tidak dapat dihantar.":"Screenshot your Robux transfer and report it to admin within 24 hours. You will be refunded if it cannot be delivered.",
+  "Bagaimana saya semak pesanan saya?":"How do I check my order?",
+  "Masukkan nombor invois, nama pengguna Roblox atau nombor WhatsApp anda.":"Enter your invoice number, Roblox username or WhatsApp number."
+ };
+ var RX=[
+  [/^Jumlah: (.*)$/,"Total: $1"],
+  [/^Kod digunakan: diskaun (.*)%$/,"Code applied: $1% off"],
+  [/^(@\S+) ✓ Pastikan ini akaun anda$/,"$1 ✓ Make sure this is your account"],
+  [/^⭐ (.+) \/ 5 • (\d+) review$/,"⭐ $1 / 5 • $2 reviews"],
+  [/^Lihat semua review \((\d+)\) ▼$/,"See all reviews ($1) ▼"]
+ ];
+ var PH={
+  "Number phone":"Phone number",
+  "Code Promo":"Promo code",
+  "Username Roblox (baru)":"New Roblox username",
+  "Tulis review":"Write a review",
+  "Username Roblox anda":"Your Roblox username",
+  "cth: wyn-xxxx":"e.g. wyn-xxxx",
+  "cth: 0112XXXXXXX":"e.g. 0112XXXXXXX"
+ };
+ function toEn(src){
+  var t=src.trim();if(!t)return src;
+  var r=EN[t];
+  if(r===undefined){for(var i=0;i<RX.length;i++){if(RX[i][0].test(t)){r=t.replace(RX[i][0],RX[i][1]);break}}}
+  if(r===undefined)return src;
+  return src.replace(t,function(){return r});
+ }
+ function nodeTr(n){
+  if(n.nodeType!==3||isAdmin())return;
+  var p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;
+  if(p.closest&&p.closest("#hdr .nm"))return;
+  var rec=store.get(n);
+  if(lang==="en"){
+   if(rec&&n.nodeValue===rec.en)return;
+   var src=n.nodeValue;
+   var out=(p.classList&&p.classList.contains("lim")&&src.trim())?LIM_EN:toEn(src);
+   if(out!==src){store.set(n,{ms:src,en:out});n.nodeValue=out}
+  }else if(rec&&n.nodeValue===rec.en){n.nodeValue=rec.ms;store.delete(n)}
+ }
+ function attrTr(el){
+  if(isAdmin())return;
+  var v=el.getAttribute("placeholder");if(v===null)return;
+  var rec=el._ph;
+  if(lang==="en"){
+   if(rec&&v===rec.en)return;
+   var o=PH[v];if(o){el._ph={ms:v,en:o};el.setAttribute("placeholder",o)}
+  }else if(rec&&v===rec.en){el.setAttribute("placeholder",rec.ms);el._ph=null}
+ }
+ function walk(n){
+  if(n.nodeType===3){nodeTr(n);return}
+  if(n.nodeType!==1)return;
+  if(n.hasAttribute("placeholder"))attrTr(n);
+  var w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT,null),t;
+  while((t=w.nextNode()))nodeTr(t);
+  n.querySelectorAll("[placeholder]").forEach(attrTr);
+ }
+ var mo=new MutationObserver(function(list){
+  list.forEach(function(m){
+   if(m.type==="childList")m.addedNodes.forEach(function(x){walk(x)});
+   else if(m.type==="characterData")nodeTr(m.target);
+   else if(m.type==="attributes")attrTr(m.target);
+  });
+ });
+ function mark(){document.querySelectorAll("#hm .lg span").forEach(function(x){x.classList.toggle("on",x.dataset.l===lang)})}
+ function setLang(l){
+  lang=l;try{localStorage.setItem("wyn_lang",l)}catch(e){}
+  document.documentElement.lang=l==="en"?"en":"ms";
+  var o=$("#ov"),x=$("#ovx");if(o&&x&&o.classList.contains("on"))x.click();
+  walk(document.body);
+  var a=$("#amt");if(a)a.dispatchEvent(new Event("input"));
+  mark();
+ }
+ function mkLang(){
+  var m=$("#hm");if(!m||m.querySelector(".lg"))return;
+  var d=document.createElement("div");d.className="lg";
+  d.innerHTML='<span data-l="ms">Malay</span><i>/</i><span data-l="en">English</span>';
+  d.onclick=function(e){var t=e.target.closest("[data-l]");setLang(t?t.dataset.l:(lang==="ms"?"en":"ms"))};
+  m.appendChild(d);mark();
+ }
+
+ /* ---------- Ubah laman ---------- */
+ function fixUI4(){
+  if(isAdmin()||!$("#amt"))return;
+  /* buang teks intro, tukar ayat penutup */
+  [].slice.call(app.querySelectorAll(":scope>p")).forEach(function(p){
+   var t=p.textContent;
+   if(p.dataset.n||/TOPUP ROBUX|merupakan website/i.test(t))p.remove();
+   else if(/Terima kasih kerana menyokong/.test(t)){p.textContent=FOOT_MS;p.className="m ft"}
+  });
+  /* nama header */
+  var nm=$("#hdr .nm");if(nm)nm.textContent="𝓦𝔂𝓷 𝓢𝓽𝓸𝓻𝓮";
+  /* Customer information: buang tajuk */
+  var ih=$("#un").closest(".c").querySelector("h2");if(ih)ih.remove();
+  /* Amount Robux -> Robux Via Username */
+  var ac=$("#amt").closest(".c");ac.classList.add("rb");
+  var h2=[].slice.call(ac.querySelectorAll("h2")).filter(function(x){return /Amount Robux/.test(x.textContent)})[0];
+  if(h2)h2.textContent="🎀 Robux Via Username";
+  /* menu: buang emoji, tambah bahasa */
+  var mp={ck:"Check Order",wa:"Whatsapp Admin",wn:"Noted & Warning",qq:"Quick Question"};
+  document.querySelectorAll("#hm a[data-v]").forEach(function(a){
+   var t=mp[a.getAttribute("data-v")];
+   if(t&&!a.dataset.k){a.dataset.k=1;a.textContent=t}
+  });
+  mkLang();
+ }
+ var sh4=shop;shop=function(){sh4();fixUI4()};
+ fixUI4();
+ mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["placeholder"]});
+ document.documentElement.lang=lang==="en"?"en":"ms";
+ if(lang==="en")walk(document.body);
+})();
+
+/* ===== PATCH 5: page bayaran - back bawah header, maklumat order kecil ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent=
+  "html body #xsum{padding:8px 12px;margin:0 0 10px;border-radius:18px}"
+  +"html body #xsum h2{font-size:.85rem;margin:0 0 4px}"
+  +"html body #xsb{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;font-size:.8rem;line-height:1.45}"
+  +"html body #xsb>div{margin:0!important}"
+  +"html body #xsb>div:first-child{grid-column:1/-1}"
+  +"html body #app>button.bk{padding:6px 16px;font-size:.9rem;margin:0 0 10px}";
+ document.head.appendChild(s);
+
+ function fixUI5(){
+  if(isAdmin()||!$("#amt"))return;
+  var bk=[].slice.call(app.children).filter(function(e){return e.tagName==="BUTTON"&&!e.id})[0];
+  if(bk)bk.classList.add("bk");
+  var hero=app.querySelector(":scope>.hero"),img=hero&&hero.querySelector("img");
+  function sp(){
+   var p1=!img||!img.classList.contains("hide");
+   if(hero)hero.style.display=p1?"":"none";
+   app.style.setProperty("padding-top",p1?"0px":"calc(env(safe-area-inset-top,0px) + 78px)","important");
+  }
+  if(img)new MutationObserver(sp).observe(img,{attributes:true,attributeFilter:["class"]});
+  sp();
+ }
+ var sh5=shop;shop=function(){sh5();fixUI5()};
+ fixUI5();
+})();
 </script>`;
 
 let inited = false;
