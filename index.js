@@ -1103,9 +1103,9 @@ async function init(db) {
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc INTEGER DEFAULT 0").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc_status TEXT DEFAULT ''").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc_renewed INTEGER DEFAULT 0").run(); } catch (e) {}
-  try { await db.prepare("ALTER TABLE spins ADD COLUMN oid TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE spins ADD COLUMN order_ref TEXT").run(); } catch (e) {}
   await db.prepare("DROP INDEX IF EXISTS spins_day_u").run();
-  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_oid ON spins(oid)").run();
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_ref ON spins(order_ref)").run();
   inited = true;
 }
 
@@ -1266,7 +1266,7 @@ function pickPrize(prizes) {
 async function spinOrder(db, id) {
   id = String(id || "");
   if (!/^[\w-]{1,40}$/.test(id)) return null;
-  return db.prepare("SELECT id, username FROM orders WHERE id=?1 AND status!='Ditolak' AND robux>=100 AND ts>?2 AND NOT EXISTS (SELECT 1 FROM spins WHERE oid=?1)")
+  return db.prepare("SELECT id, username FROM orders WHERE id=?1 AND status!='Ditolak' AND robux>=100 AND ts>?2 AND NOT EXISTS (SELECT 1 FROM spins WHERE order_ref=?1)")
     .bind(id, Date.now() - 864e5).first();
 }
 
@@ -1408,7 +1408,7 @@ export default {
         const idx = pickPrize(cfg.prizes), prize = cfg.prizes[idx];
         try {
           // masukkan hanya kalau baki masih ada (atomik, siapa cepat dia dapat)
-          const ins = await db.prepare("INSERT INTO spins (day,uname,username,prize,ts,oid) SELECT ?1,?2,?3,?4,?5,?7 WHERE (SELECT COUNT(*) FROM spins WHERE day=?1) < ?6")
+          const ins = await db.prepare("INSERT INTO spins (day,uname,username,prize,ts,order_ref) SELECT ?1,?2,?3,?4,?5,?7 WHERE (SELECT COUNT(*) FROM spins WHERE day=?1) < ?6")
             .bind(day, uname.toLowerCase(), uname, prize.n, Date.now(), cfg.limit, o.id).run();
           if (!ins.meta.changes) return fail(full);
         } catch (e) {
