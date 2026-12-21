@@ -933,7 +933,7 @@ step();
   var l=$("#xsl");if(!l)return;
   if(!l.dataset.f){l.value=R.limit;$("#xsp").value=R.prizes.map(function(p){return p.n+" | "+p.w}).join("\n");l.dataset.f="1"}
   $("#xsc").textContent=R.used+" / "+R.limit;
-  $("#xsr").innerHTML=R.spins.length?R.spins.map(function(x){return '<div class="row"><b>'+esc(x.username)+'</b> • '+esc(x.prize)+' <span class="m">'+tmx(x.ts)+'</span></div>'}).join(""):'<div class="m">Belum ada spin hari ni.</div>';
+  $("#xsr").innerHTML=R.spins.length?R.spins.map(function(x){return '<div class="row" data-sid="'+x.id+'" data-dn="'+(x.done?1:0)+'"><b>'+esc(x.username)+'</b> • '+esc(x.prize)+' <span class="m">'+tmx(x.ts)+'</span></div>'}).join(""):'<div class="m">Belum ada spin hari ni.</div>';
  }
  async function pollChats(){
   var cl=$("#xcl");if(!cl)return;
@@ -1001,7 +1001,15 @@ step();
    var t=document.createElement("button");t.textContent="Salin";
    t.onclick=function(){i.select();
     navigator.clipboard.writeText(i.value).then(function(){t.textContent="✓ Disalin"},function(){t.textContent="Tekan lama nak copy"})};
-   d.appendChild(i);d.appendChild(t);r.appendChild(d);
+   var dn=document.createElement("button"),dd=r.dataset.dn==="1";
+   dn.textContent=dd?"✓ DONE":"DONE";dn.className=dd?"g":"";dn.disabled=dd;
+   dn.onclick=async function(){
+    if(!confirm("Tandakan spin ni dah siap dihantar?"))return;
+    dn.disabled=true;
+    try{await api("admin/spin/"+r.dataset.sid+"/done","POST");dn.textContent="✓ DONE";dn.className="g"}
+    catch(e){alert(e.message);dn.disabled=false}
+   };
+   d.appendChild(i);d.appendChild(t);d.appendChild(dn);r.appendChild(d);
   });
   document.querySelectorAll(".wres:not([data-c])").forEach(function(w){
    w.dataset.c=1;
@@ -1075,6 +1083,29 @@ step();
   return r;
  };
 })();
+/* ===== PATCH 12: popup Reward Spin dah siap ===== */
+(function(){
+ var SK="wyn_sd",showing=false;
+ function seen(){try{return JSON.parse(localStorage.getItem(SK)||"[]")}catch(e){return []}}
+ function mark(a){try{localStorage.setItem(SK,JSON.stringify(a.slice(-50)))}catch(e){}}
+ async function chk(){
+  if(isAdmin()||showing)return;
+  var ids=OL().slice(),lo="";
+  try{lo=localStorage.getItem("wyn_o")||""}catch(e){}
+  if(lo&&ids.indexOf(lo)<0)ids.push(lo);
+  if(!ids.length)return;
+  var L;try{L=await api("spin/done?orders="+encodeURIComponent(ids.join(",")))}catch(e){return}
+  var s=seen(),n=L.filter(function(x){return s.indexOf(x.id)<0});
+  if(!n.length)return;
+  showing=true;
+  var o=document.createElement("div");
+  o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:center;justify-content:center;padding:20px";
+  o.innerHTML='<div class="c" style="max-width:380px;text-align:center;margin:0"><h2 style="font-size:1.2rem;color:var(--pk)">Reward Spin 🎡</h2><div>Reward Spin anda sudah siap dihantar. Terima kasih 🎀</div><div class="m" style="margin-top:8px">Hadiah : <b>'+esc(n[0].prize)+'</b></div><button style="width:100%;margin-top:12px">Okay</button></div>';
+  o.querySelector("button").onclick=function(){mark(s.concat(n.map(function(x){return x.id})));o.remove();showing=false};
+  document.body.appendChild(o);
+ }
+ setTimeout(chk,1500);setInterval(chk,20000);
+})();
 </script>`;
 
 let inited = false;
@@ -1104,6 +1135,7 @@ async function init(db) {
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc_status TEXT DEFAULT ''").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc_renewed INTEGER DEFAULT 0").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE spins ADD COLUMN order_ref TEXT").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE spins ADD COLUMN done INTEGER DEFAULT 0").run(); } catch (e) {}
   await db.prepare("DROP INDEX IF EXISTS spins_day_u").run();
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_ref ON spins(order_ref)").run();
   inited = true;
@@ -1420,6 +1452,13 @@ export default {
         return json({ index: idx, prize: prize.n, left, prizes: cfg.prizes.map((p) => p.n) });
       }
 
+      if (path === "/api/spin/done" && m === "GET") {
+        const ids = String(url.searchParams.get("orders") || "").split(",").filter((x) => /^[\w-]{1,40}$/.test(x)).slice(0, 10);
+        if (!ids.length) return json([]);
+        const r = await db.prepare(`SELECT id, prize FROM spins WHERE done=1 AND order_ref IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
+        return json(r.results);
+      }
+
       // ===== Chat customer <-> admin (public) =====
       if (path === "/api/chat" && m === "GET") {
         const cid = String(url.searchParams.get("cid") || "");
@@ -1602,7 +1641,7 @@ export default {
         // ----- Spin Wheel (admin) -----
         if (path === "/api/admin/spin" && m === "GET") {
           const cfg = await getSpin(db);
-          const spins = await db.prepare("SELECT username, prize, ts FROM spins WHERE day=? ORDER BY id DESC LIMIT 50").bind(myt().date).all();
+          const spins = await db.prepare("SELECT id, username, prize, ts, done FROM spins WHERE day=? ORDER BY id DESC LIMIT 50").bind(myt().date).all();
           const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(myt().date).first()).n || 0;
           return json({ limit: cfg.limit, prizes: cfg.prizes, spins: spins.results, used });
         }
@@ -1620,6 +1659,14 @@ export default {
         if (path === "/api/admin/spin/reset" && m === "POST") {
           await db.prepare("DELETE FROM spins WHERE day=?").bind(myt().date).run();
           return json({ ok: true });
+        }
+
+        {
+          const mm = path.match(/^\/api\/admin\/spin\/(\d+)\/done$/);
+          if (mm && m === "POST") {
+            await db.prepare("UPDATE spins SET done=1 WHERE id=?").bind(+mm[1]).run();
+            return json({ ok: true });
+          }
         }
 
         // ----- Chat (admin) -----
