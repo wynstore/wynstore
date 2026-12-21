@@ -789,11 +789,13 @@ step();
   ov.querySelector("#ovt").textContent="Spin Wheel Lucky Draw";
   ov.querySelector("#ovs").textContent="Spin terhad setiap hari. Siapa cepat dia dapat 🎀";
   ov.classList.add("on");ov.scrollTop=0;document.body.style.overflow="hidden";
-  var I;try{I=await api("spin")}catch(e){c.innerHTML='<div class="e">⚠️</div>';return}
+  var oid="";try{oid=localStorage.getItem("wyn_o")||""}catch(e){}
+  var load=function(){return api("spin?order="+encodeURIComponent(oid))};
+  var I;try{I=await load()}catch(e){c.innerHTML='<div class="e">⚠️</div>';return}
   var P=I.prizes,rot=0,busy=false;
   c.innerHTML='<div class="wh"><div class="wp">▼</div><div class="ww"><canvas width="600" height="600"></canvas></div></div>'
    +'<div class="m wl" style="text-align:center"></div>'
-   +'<input class="wu" placeholder="Username Roblox" autocapitalize="off" autocomplete="off" style="margin-top:8px">'
+   +'<input class="wu" readonly placeholder="Order 100 Robux ke atas" autocapitalize="off" autocomplete="off" style="margin-top:8px">'
    +'<div class="e we"></div>'
    +'<button class="wb" style="width:100%;margin-top:4px;font-size:1.1rem">SPIN 🎡</button>'
    +'<div class="wr"></div>'
@@ -804,8 +806,10 @@ step();
    var l=q(".wl");
    if(I.limit<=0)l.innerHTML="Spin Wheel sedang ditutup.";
    else if(I.left<=0)l.innerHTML="Spin hari ni dah habis. Cuba lagi esok 🎀";
+   else if(!I.can)l.innerHTML="Order 100 Robux ke atas untuk dapat 1 spin 🎀";
    else l.innerHTML="Baki spin hari ni : <b>"+I.left+"</b> / "+I.limit;
-   q(".wb").disabled=busy||I.left<=0||I.limit<=0;
+   if(I.can)q(".wu").value=I.username;
+   q(".wb").disabled=busy||!I.can||I.left<=0||I.limit<=0;
   }
   lab();
   q(".wb").onclick=async function(){
@@ -814,14 +818,14 @@ step();
    if(!u){e.textContent="Masukkan username Roblox anda.";return}
    busy=true;lab();
    var r;
-   try{r=await api("spin","POST",{username:u})}
-   catch(x){busy=false;e.textContent=x.status?x.message:"Gagal. Cuba lagi.";try{I=await api("spin")}catch(y){}lab();return}
+   try{r=await api("spin","POST",{order:oid})}
+   catch(x){busy=false;e.textContent=x.status?x.message:"Gagal. Cuba lagi.";try{I=await load()}catch(y){}lab();return}
    if(JSON.stringify(r.prizes)!==JSON.stringify(P)){P=r.prizes;wheel(cv,P)}
    var sg=360/P.length,ctr=(r.index+.5)*sg+(Math.random()-.5)*sg*.6;
    rot+=360*6+((((-ctr-rot)%360)+360)%360);
    ww.style.transform="rotate("+rot+"deg)";
    setTimeout(function(){
-    busy=false;I.left=r.left;lab();
+    busy=false;I.left=r.left;I.can=false;lab();
     q(".wr").innerHTML='<div class="wres">🎉 Tahniah '+esc(u)+'!<br>Anda dapat : <span style="color:var(--pk)">'+esc(r.prize)+'</span><div class="m" style="margin-top:6px;font-weight:400">Screenshot skrin ni dan chat admin untuk tuntut hadiah 🎀</div></div>';
    },4800);
   };
@@ -1054,6 +1058,23 @@ step();
   rv.appendChild(box);box.scrollTop=pos;
  };
 })();
+/* ===== PATCH 11: lepas place order, Spin Wheel keluar automatik ===== */
+(function(){
+ var api11=api;
+ api=function(p,m,d){
+  var r=api11.apply(this,arguments);
+  if(p==="order"&&m==="POST")r.then(function(x){
+   setTimeout(async function(){
+    try{
+     var i=await api("spin?order="+encodeURIComponent(x.id));
+     var a=$('#hm a[data-v="sp"]');
+     if(a&&i.can&&i.left>0&&i.limit>0)a.click();
+    }catch(e){}
+   },1200);
+  },function(){});
+  return r;
+ };
+})();
 </script>`;
 
 let inited = false;
@@ -1066,7 +1087,6 @@ async function init(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER, text TEXT, ts INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS proofs (id INTEGER PRIMARY KEY AUTOINCREMENT, caption TEXT, photo TEXT, ts INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS spins (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, uname TEXT, username TEXT, prize TEXT, ts INTEGER)"),
-    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_day_u ON spins(day, uname)"),
     db.prepare("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, cid TEXT, who TEXT, name TEXT, text TEXT, ts INTEGER)"),
     db.prepare("CREATE INDEX IF NOT EXISTS chat_cid ON chat(cid, id)"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
@@ -1083,6 +1103,9 @@ async function init(db) {
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc INTEGER DEFAULT 0").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc_status TEXT DEFAULT ''").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN acc_renewed INTEGER DEFAULT 0").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE spins ADD COLUMN oid TEXT").run(); } catch (e) {}
+  await db.prepare("DROP INDEX IF EXISTS spins_day_u").run();
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_oid ON spins(oid)").run();
   inited = true;
 }
 
@@ -1239,6 +1262,14 @@ function pickPrize(prizes) {
   return prizes.length - 1;
 }
 
+// Order yang layak spin: wujud, tak Ditolak, dalam 24 jam, belum guna
+async function spinOrder(db, id) {
+  id = String(id || "");
+  if (!/^[\w-]{1,40}$/.test(id)) return null;
+  return db.prepare("SELECT id, username FROM orders WHERE id=?1 AND status!='Ditolak' AND robux>=100 AND ts>?2 AND NOT EXISTS (SELECT 1 FROM spins WHERE oid=?1)")
+    .bind(id, Date.now() - 864e5).first();
+}
+
 // ---------- Chat ----------
 const CID_RE = /^[a-f0-9]{32}$/;
 
@@ -1358,32 +1389,30 @@ export default {
       if (path === "/api/spin" && m === "GET") {
         const cfg = await getSpin(db);
         const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(myt().date).first()).n || 0;
-        return json({ limit: cfg.limit, left: Math.max(0, cfg.limit - used), prizes: cfg.prizes.map((p) => p.n) });
+        const o = await spinOrder(db, url.searchParams.get("order"));
+        return json({ can: !!o, username: o ? o.username : "", limit: cfg.limit, left: Math.max(0, cfg.limit - used), prizes: cfg.prizes.map((p) => p.n) });
       }
 
       if (path === "/api/spin" && m === "POST") {
         const b = await body(req);
-        const typed = clean(b.username, 40).replace(/^@/, "");
-        if (!/^[A-Za-z0-9_]{3,20}$/.test(typed)) return fail("Masukkan username Roblox yang betul.");
+        const need = "Order 100 Robux ke atas dahulu. Satu order dapat satu spin 🎀";
+        const o = await spinOrder(db, b.order);
+        if (!o) return fail(need);
         const cfg = await getSpin(db), day = myt().date;
         if (cfg.limit <= 0) return fail("Spin Wheel sedang ditutup.");
         const full = "Maaf, spin hari ni dah habis. Cuba lagi esok 🎀";
-        const dupMsg = "Username ni dah spin hari ni. Cuba lagi esok 🎀";
         const cnt = async () => (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(day).first()).n || 0;
         if ((await cnt()) >= cfg.limit) return fail(full);
-        const av = await robloxLookup(typed);
-        if (av && av.notFound) return fail("Username Roblox tidak dijumpai.");
-        const uname = av ? av.name : typed;
-        const dup = await db.prepare("SELECT id FROM spins WHERE day=? AND uname=?").bind(day, uname.toLowerCase()).first();
-        if (dup) return fail(dupMsg);
+        const uname = o.username;
+        const av = await robloxLookup(uname);
         const idx = pickPrize(cfg.prizes), prize = cfg.prizes[idx];
         try {
           // masukkan hanya kalau baki masih ada (atomik, siapa cepat dia dapat)
-          const ins = await db.prepare("INSERT INTO spins (day,uname,username,prize,ts) SELECT ?1,?2,?3,?4,?5 WHERE (SELECT COUNT(*) FROM spins WHERE day=?1) < ?6")
-            .bind(day, uname.toLowerCase(), uname, prize.n, Date.now(), cfg.limit).run();
+          const ins = await db.prepare("INSERT INTO spins (day,uname,username,prize,ts,oid) SELECT ?1,?2,?3,?4,?5,?7 WHERE (SELECT COUNT(*) FROM spins WHERE day=?1) < ?6")
+            .bind(day, uname.toLowerCase(), uname, prize.n, Date.now(), cfg.limit, o.id).run();
           if (!ins.meta.changes) return fail(full);
         } catch (e) {
-          if (/UNIQUE/i.test(String(e && e.message))) return fail(dupMsg);
+          if (/UNIQUE/i.test(String(e && e.message))) return fail(need);
           throw e;
         }
         const left = Math.max(0, cfg.limit - (await cnt()));
