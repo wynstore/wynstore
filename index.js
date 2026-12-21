@@ -1033,6 +1033,27 @@ step();
  var sh9=shop;shop=function(){sh9();menu()};
  menu();
 })();
+/* ===== PATCH 10: admin - buang Bukti jualan, susun Chat > Spin > Review (scroll) ===== */
+(function(){
+ var draw9=draw;
+ draw=function(){
+  var old=$("#xrv"),pos=old?old.scrollTop:0;
+  draw9();
+  var xa=$("#xa"),chat=$("#xchat"),spin=$("#xspin");
+  if(!xa||!chat||!spin)return;
+  var bukti=xa.closest(".c");
+  var rv=[].slice.call(app.children).filter(function(e){var h=e.querySelector(":scope>h2");return h&&h.textContent.trim()==="🎀 Review"})[0];
+  app.insertBefore(chat,bukti);
+  app.insertBefore(spin,bukti);
+  bukti.remove();
+  if(!rv)return;
+  spin.after(rv);
+  var box=document.createElement("div");box.id="xrv";
+  box.style.cssText="max-height:360px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain";
+  [].slice.call(rv.children).forEach(function(e){if(e.tagName!=="H2")box.appendChild(e)});
+  rv.appendChild(box);box.scrollTop=pos;
+ };
+})();
 </script>`;
 
 let inited = false;
