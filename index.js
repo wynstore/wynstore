@@ -695,6 +695,297 @@ step();
   +"html body #xsum{display:none!important}";
  document.head.appendChild(s);
 })();
+
+/* ===== PATCH 7: Leaderboard Top Buyer ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent="html body .lb{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px dashed var(--ln)}"
+  +"html body .lb:first-child{border-top:0}"
+  +"html body .lb .rk{flex:0 0 34px;text-align:center;font-weight:800;font-size:1.15rem;color:var(--pk)}"
+  +"html body .lb img{width:52px;height:52px;flex:0 0 52px;border-radius:50%;object-fit:cover;background:var(--pk2);margin:0}"
+  +"html body .lb .nm2{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis}"
+  +"html body .lb .nm2 a{text-decoration:none;color:var(--ink)}"
+  +"html body .lb .rb2{font-weight:800;color:var(--pk);white-space:nowrap}";
+ document.head.appendChild(s);
+
+ async function openLb(){
+  var all=document.querySelectorAll("#ov"),ov=all[all.length-1];if(!ov)return;
+  var b=ov.querySelector("#ovb");b.innerHTML="";
+  var c=document.createElement("div");c.className="c";c.innerHTML='<div class="m">Loading...</div>';b.appendChild(c);
+  ov.querySelector("#ovt").textContent="Leaderboard Top Buyer";
+  ov.querySelector("#ovs").textContent="Top buyer WynStore 🎀";
+  ov.classList.add("on");ov.scrollTop=0;document.body.style.overflow="hidden";
+  try{
+   var L=await api("leaderboard");
+   c.innerHTML=L.length?L.map(function(x,i){
+    var rk=i<3?["🥇","🥈","🥉"][i]:(i+1);
+    var nm=x.id?'<a href="https://www.roblox.com/users/'+x.id+'/profile" target="_blank" rel="noopener">@'+esc(x.name)+'</a>':'@'+esc(x.name);
+    return '<div class="lb"><div class="rk">'+rk+'</div><img src="'+esc(x.img)+'" alt="">'
+     +'<div class="nm2">'+nm+'</div><div class="rb2">'+Number(x.total).toLocaleString("en-US")+' Robux</div></div>';
+   }).join(""):'<div class="m">-</div>';
+  }catch(e){c.innerHTML='<div class="e">⚠️</div>'}
+ }
+
+ function fixUI7(){
+  if(isAdmin())return;
+  var m=$("#hm");if(!m||m.querySelector('a[data-v="lb"]'))return;
+  var a=document.createElement("a");a.href="#";a.setAttribute("data-v","lb");a.dataset.k=1;a.textContent="Leaderboard Top Buyer";
+  var lg=m.querySelector(".lg");lg?m.insertBefore(a,lg):m.appendChild(a);
+  m.addEventListener("click",function(e){if(e.target.closest('a[data-v="lb"]'))openLb()});
+ }
+ var sh7=shop;shop=function(){sh7();fixUI7()};
+ fixUI7();
+})();
+
+/* ===== PATCH 8: Spin Wheel Lucky Draw, Chat Admin, panel admin ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent=
+  "html body .wh{position:relative;width:min(300px,100%);margin:14px auto 8px}"
+  +"html body .wp{position:absolute;top:-12px;left:50%;transform:translateX(-50%);font-size:2rem;line-height:1;color:var(--pk);z-index:2;text-shadow:0 2px 4px rgba(0,0,0,.25)}"
+  +"html body .ww{transition:transform 4.6s cubic-bezier(.12,.6,.1,1)}"
+  +"html body .ww canvas{display:block;width:100%;height:auto;max-width:none;border-radius:50%;margin:0;box-shadow:0 8px 22px rgba(232,98,143,.3)}"
+  +"html body .wres{margin-top:12px;padding:12px;border-radius:18px;background:var(--pk2);text-align:center;font-weight:700}"
+  +"html body #cbtn{position:fixed;right:0;top:58%;z-index:56;width:46px;height:46px;padding:0;font-size:1.35rem;border-radius:23px 0 0 23px}"
+  +"html body #cbtn .cdot{display:none;position:absolute;top:5px;left:7px;width:11px;height:11px;border-radius:50%;background:#e22;border:2px solid #fff}"
+  +"html body #cbtn.nw .cdot{display:block}"
+  +"html body #cbox{display:none;position:fixed;right:10px;bottom:12px;z-index:70;width:min(340px,calc(100vw - 20px));height:420px;max-height:80vh;flex-direction:column;gap:8px;padding:12px;background:var(--card);border:1px solid var(--ln);border-radius:22px;box-shadow:0 12px 32px rgba(232,98,143,.3)}"
+  +"html body #cbox .chd{display:flex;align-items:center;justify-content:space-between}"
+  +"html body #cbox input{margin:0;padding:8px 12px;font-size:16px}"
+  +"html body #cbox .cm{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px}"
+  +"html body #cbox .cb{max-width:82%;padding:8px 12px;border-radius:16px;font-size:.92rem;line-height:1.35;word-break:break-word;white-space:pre-wrap}"
+  +"html body #cbox .cb.me{align-self:flex-end;background:linear-gradient(135deg,#f58bb0,#e8628f);color:#fff;border-bottom-right-radius:4px}"
+  +"html body #cbox .cb.ad{align-self:flex-start;background:#fff;border:1px solid var(--ln);border-bottom-left-radius:4px}"
+  +"html body #cbox .cb .ct{font-size:.68rem;opacity:.7;margin-top:2px}"
+  +"html body #cbox .cin{display:flex;gap:8px}"
+  +"html body #cbox .cin input{flex:1;min-width:0}"
+  +"html body .xb{max-width:80%;padding:6px 10px;border-radius:14px;margin:4px 0;font-size:.9rem;word-break:break-word;white-space:pre-wrap}"
+  +"html body .xb.cu{background:#fff;border:1px solid var(--ln);margin-right:auto}"
+  +"html body .xb.ad{background:var(--pk2);margin-left:auto}";
+ document.head.appendChild(s);
+
+ var tmx=function(t){return new Date(t).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"short",timeStyle:"short"})};
+
+ /* ---------- SPIN WHEEL (customer) ---------- */
+ function wheel(cv,P){
+  var x=cv.getContext("2d"),W=cv.width,R=W/2,n=P.length,sg=2*Math.PI/n,cl=["#f58bb0","#fde0ea"];
+  x.clearRect(0,0,W,W);
+  for(var i=0;i<n;i++){
+   var a0=-Math.PI/2+i*sg;
+   x.beginPath();x.moveTo(R,R);x.arc(R,R,R-6,a0,a0+sg);x.closePath();
+   x.fillStyle=(n%2&&i===n-1)?"#f9c6d4":cl[i%2];x.fill();
+   x.strokeStyle="#fff";x.lineWidth=4;x.stroke();
+   x.save();x.translate(R,R);x.rotate(a0+sg/2);x.textAlign="right";x.fillStyle="#5a3330";
+   x.font="bold 26px system-ui,sans-serif";
+   var t=String(P[i]);if(t.length>14)t=t.slice(0,13)+"…";
+   x.fillText(t,R-34,9);x.restore();
+  }
+  x.beginPath();x.arc(R,R,26,0,2*Math.PI);x.fillStyle="#fff";x.fill();x.strokeStyle="#e8628f";x.lineWidth=6;x.stroke();
+ }
+ async function openSpin(){
+  var all=document.querySelectorAll("#ov"),ov=all[all.length-1];if(!ov)return;
+  var b=ov.querySelector("#ovb");b.innerHTML="";
+  var c=document.createElement("div");c.className="c";c.innerHTML='<div class="m">Loading...</div>';b.appendChild(c);
+  ov.querySelector("#ovt").textContent="Spin Wheel Lucky Draw";
+  ov.querySelector("#ovs").textContent="Spin terhad setiap hari. Siapa cepat dia dapat 🎀";
+  ov.classList.add("on");ov.scrollTop=0;document.body.style.overflow="hidden";
+  var I;try{I=await api("spin")}catch(e){c.innerHTML='<div class="e">⚠️</div>';return}
+  var P=I.prizes,rot=0,busy=false;
+  c.innerHTML='<div class="wh"><div class="wp">▼</div><div class="ww"><canvas width="600" height="600"></canvas></div></div>'
+   +'<div class="m wl" style="text-align:center"></div>'
+   +'<input class="wu" placeholder="Username Roblox" autocapitalize="off" autocomplete="off" style="margin-top:8px">'
+   +'<div class="e we"></div>'
+   +'<button class="wb" style="width:100%;margin-top:4px;font-size:1.1rem">SPIN 🎡</button>'
+   +'<div class="wr"></div>'
+   +'<div class="m" style="margin-top:12px"><b>Hadiah :</b><br>'+P.map(esc).join(" • ")+'</div>';
+  var q=function(k){return c.querySelector(k)},cv=q("canvas"),ww=q(".ww");
+  wheel(cv,P);
+  function lab(){
+   var l=q(".wl");
+   if(I.limit<=0)l.innerHTML="Spin Wheel sedang ditutup.";
+   else if(I.left<=0)l.innerHTML="Spin hari ni dah habis. Cuba lagi esok 🎀";
+   else l.innerHTML="Baki spin hari ni : <b>"+I.left+"</b> / "+I.limit;
+   q(".wb").disabled=busy||I.left<=0||I.limit<=0;
+  }
+  lab();
+  q(".wb").onclick=async function(){
+   var e=q(".we"),u=q(".wu").value.trim().replace(/^@/,"");
+   e.textContent="";q(".wr").innerHTML="";
+   if(!u){e.textContent="Masukkan username Roblox anda.";return}
+   busy=true;lab();
+   var r;
+   try{r=await api("spin","POST",{username:u})}
+   catch(x){busy=false;e.textContent=x.status?x.message:"Gagal. Cuba lagi.";try{I=await api("spin")}catch(y){}lab();return}
+   if(JSON.stringify(r.prizes)!==JSON.stringify(P)){P=r.prizes;wheel(cv,P)}
+   var sg=360/P.length,ctr=(r.index+.5)*sg+(Math.random()-.5)*sg*.6;
+   rot+=360*6+((((-ctr-rot)%360)+360)%360);
+   ww.style.transform="rotate("+rot+"deg)";
+   setTimeout(function(){
+    busy=false;I.left=r.left;lab();
+    q(".wr").innerHTML='<div class="wres">🎉 Tahniah '+esc(u)+'!<br>Anda dapat : <span style="color:var(--pk)">'+esc(r.prize)+'</span><div class="m" style="margin-top:6px;font-weight:400">Screenshot skrin ni dan chat admin untuk tuntut hadiah 🎀</div></div>';
+   },4800);
+  };
+ }
+ function fixUI8(){
+  if(isAdmin())return;
+  var m=$("#hm");if(!m||m.querySelector('a[data-v="sp"]'))return;
+  var a=document.createElement("a");a.href="#";a.setAttribute("data-v","sp");a.dataset.k=1;a.textContent="Spin Wheel Lucky Draw";
+  var lb=m.querySelector('a[data-v="lb"]'),lg=m.querySelector(".lg");
+  if(lb)lb.after(a);else if(lg)m.insertBefore(a,lg);else m.appendChild(a);
+  m.addEventListener("click",function(e){if(e.target.closest('a[data-v="sp"]'))openSpin()});
+ }
+ var sh8=shop;shop=function(){sh8();fixUI8()};
+ fixUI8();
+
+ /* ---------- CHAT (customer) ---------- */
+ var CK="wyn_cid",NK="wyn_cname",SK="wyn_cseen",ON="wyn_con",_c="",lastId=0,cOpen=false,btn=null,box=null,msgs=[],tick=0;
+ function gv(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+ function sv(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+ function myCid(){
+  if(_c)return _c;
+  _c=gv(CK);
+  if(!/^[a-f0-9]{32}$/.test(_c)){var a=new Uint8Array(16);crypto.getRandomValues(a);_c="";for(var i=0;i<16;i++)_c+=("0"+a[i].toString(16)).slice(-2);sv(CK,_c)}
+  return _c;
+ }
+ function tm(t){return new Date(t).toLocaleTimeString("ms-MY",{timeZone:"Asia/Kuala_Lumpur",hour:"2-digit",minute:"2-digit"})}
+ function dot(on){if(btn)btn.classList.toggle("nw",!!on)}
+ function qb(k){return box.querySelector(k)}
+ function render(){
+  var el=qb(".cm"),nb=el.scrollTop+el.clientHeight>=el.scrollHeight-40;
+  el.innerHTML=msgs.length?msgs.map(function(x){return '<div class="cb '+(x.who==="c"?"me":"ad")+'">'+esc(x.text)+'<div class="ct">'+tm(x.ts)+'</div></div>'}).join(""):'<div class="m" style="text-align:center;margin-top:20px">Hi 👋 Tinggalkan mesej dan admin akan balas secepat mungkin 🎀</div>';
+  if(nb||!el.dataset.d){el.scrollTop=el.scrollHeight;el.dataset.d=1}
+ }
+ async function poll(){
+  try{
+   var L=await api("chat?cid="+myCid()+"&after="+lastId);
+   if(L.length){
+    L.forEach(function(x){msgs.push(x);if(x.id>lastId)lastId=x.id});
+    if(cOpen){render();sv(SK,String(lastId))}
+    else if(L.some(function(x){return x.who==="a"&&x.id>(+gv(SK)||0)}))dot(true);
+   }
+  }catch(e){}
+ }
+ async function send(){
+  var i=qb(".ctx"),t=i.value.trim();if(!t)return;
+  var e=qb(".ce");e.textContent="";qb(".cs").disabled=true;
+  try{
+   var nm=qb(".cn").value.trim();
+   await api("chat","POST",{cid:myCid(),text:t,name:nm});
+   i.value="";sv(NK,nm);sv(ON,"1");await poll();render();sv(SK,String(lastId));
+  }catch(x){e.textContent=x.status?x.message:"Gagal hantar. Cuba lagi."}
+  qb(".cs").disabled=false;
+ }
+ function vv(){
+  if(!window.visualViewport||!box)return;
+  var v=window.visualViewport;
+  box.style.bottom=(Math.max(0,innerHeight-v.height-v.offsetTop)+12)+"px";
+  box.style.maxHeight=Math.max(220,v.height-90)+"px";
+ }
+ function openC(o){
+  cOpen=o;box.style.display=o?"flex":"none";
+  if(o){
+   dot(false);
+   var n=gv(NK);if(n&&!qb(".cn").value)qb(".cn").value=n;
+   vv();
+   poll().then(function(){render();sv(SK,String(lastId))});
+  }
+ }
+ function mkChat(){
+  if(btn)return;
+  btn=document.createElement("button");btn.id="cbtn";btn.setAttribute("aria-label","Chat admin");btn.innerHTML='💬<span class="cdot"></span>';
+  box=document.createElement("div");box.id="cbox";
+  box.innerHTML='<div class="chd"><b>Chat Admin 🎀</b><button class="g cx" style="padding:4px 12px">✕</button></div>'
+   +'<input class="cn" placeholder="Nama / username Roblox (pilihan)" maxlength="40" autocomplete="off">'
+   +'<div class="cm"></div><div class="e ce"></div>'
+   +'<div class="cin"><input class="ctx" placeholder="Tulis mesej..." maxlength="500" autocomplete="off"><button class="cs">Hantar</button></div>';
+  document.body.appendChild(btn);document.body.appendChild(box);
+  btn.onclick=function(){openC(!cOpen)};
+  qb(".cx").onclick=function(){openC(false)};
+  qb(".cs").onclick=send;
+  qb(".ctx").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();send()}};
+  if(window.visualViewport){window.visualViewport.addEventListener("resize",vv);window.visualViewport.addEventListener("scroll",vv)}
+  setInterval(function(){
+   if(isAdmin())return;
+   tick++;
+   if(cOpen||(gv(ON)==="1"&&tick%4===0))poll();
+  },5000);
+  if(gv(ON)==="1")poll();
+ }
+ function boot(){
+  var a=isAdmin();
+  if(!btn&&!a)mkChat();
+  if(btn){btn.style.display=a?"none":"";if(a){cOpen=false;box.style.display="none"}}
+ }
+ addEventListener("hashchange",boot);
+ boot();
+
+ /* ---------- PANEL ADMIN: Spin Wheel + Chat Customer ---------- */
+ var SPH='<div class="c" id="xspin"><h2>🎀 Spin Wheel</h2><div class="m">Limit spin sehari (semua orang kongsi, siapa cepat dia dapat). 0 = tutup spin.</div><input id="xsl" type="number" min="0" max="1000"><div class="m" style="margin-top:6px">Hadiah: satu baris satu hadiah, format <b>Nama | peluang</b> (peluang besar = senang keluar). Min 2, max 12.</div><textarea id="xsp" rows="7" style="font-size:16px"></textarea><button id="xss" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="xsm" style="margin-top:6px"></div><div style="margin-top:12px"><b>Spin hari ni</b> <span class="m" id="xsc"></span></div><div id="xsr"></div><button class="g" id="xsx" style="margin-top:8px;padding:6px 14px">Reset spin hari ni</button></div>';
+ var CHH='<div class="c" id="xchat"><h2>💬 Chat Customer</h2><div id="xcl" style="max-height:240px;overflow-y:auto"></div><div id="xth" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--ln)"><div class="m" id="xtn"></div><div id="xtm" style="max-height:280px;overflow-y:auto;padding:4px 0"></div><div class="r" style="margin-top:6px"><input id="xti" placeholder="Balas..." style="font-size:16px"><button id="xts">Hantar</button></div><div class="r" style="margin-top:6px"><button class="g" id="xtc">Tutup</button><button class="g" id="xtd">Padam chat</button></div></div></div>';
+ var openCid="",nmap={},chT=0;
+
+ async function loadSpin(){
+  var R;try{R=await api("admin/spin")}catch(e){return}
+  var l=$("#xsl");if(!l)return;
+  if(!l.dataset.f){l.value=R.limit;$("#xsp").value=R.prizes.map(function(p){return p.n+" | "+p.w}).join("\n");l.dataset.f="1"}
+  $("#xsc").textContent=R.used+" / "+R.limit;
+  $("#xsr").innerHTML=R.spins.length?R.spins.map(function(x){return '<div class="row"><b>'+esc(x.username)+'</b> • '+esc(x.prize)+' <span class="m">'+tmx(x.ts)+'</span></div>'}).join(""):'<div class="m">Belum ada spin hari ni.</div>';
+ }
+ async function pollChats(){
+  var cl=$("#xcl");if(!cl)return;
+  try{
+   var L=await api("admin/chats");
+   L.forEach(function(x){nmap[x.cid]=x.name||"Customer"});
+   cl.innerHTML=L.length?L.map(function(x){return '<div class="row" data-cid="'+x.cid+'" style="cursor:pointer"><b>'+esc(x.name||"Customer")+'</b> '+(x.who==="c"?'<span class="b" style="background:#ffd6d6">🔴 tunggu balas</span>':"")+'<div class="m">'+esc(String(x.text).slice(0,60))+' • '+tmx(x.ts)+'</div></div>'}).join(""):'<div class="m">Tiada chat.</div>';
+   cl.querySelectorAll("[data-cid]").forEach(function(r){r.onclick=function(){openCid=r.dataset.cid;$("#xth").style.display="block";$("#xtn").textContent="Chat dengan : "+(nmap[openCid]||"Customer");$("#xtm").dataset.d="";loadTh()}});
+  }catch(e){}
+  if(openCid)loadTh();
+ }
+ async function loadTh(){
+  var cid=openCid;if(!cid||!$("#xtm"))return;
+  try{
+   var L=await api("admin/chat/"+cid);if(cid!==openCid)return;
+   var el=$("#xtm"),nb=el.scrollTop+el.clientHeight>=el.scrollHeight-40;
+   el.innerHTML=L.map(function(x){return '<div class="xb '+(x.who==="c"?"cu":"ad")+'">'+esc(x.text)+'<div class="m" style="font-size:.7rem">'+tmx(x.ts)+'</div></div>'}).join("")||'<div class="m">Tiada mesej.</div>';
+   if(nb||!el.dataset.d){el.scrollTop=el.scrollHeight;el.dataset.d="1"}
+  }catch(e){}
+ }
+ function bindAdmin(){
+  $("#xss").onclick=async function(){
+   var m=$("#xsm");m.className="m";m.textContent="Menyimpan...";
+   try{await api("admin/spin","POST",{limit:+$("#xsl").value,prizes:$("#xsp").value});m.textContent="✓ Disimpan";$("#xsl").dataset.f="";loadSpin()}
+   catch(e){m.className="e";m.textContent=e.message}
+  };
+  $("#xsx").onclick=async function(){
+   if(!confirm("Reset spin hari ni? Semua orang boleh spin balik."))return;
+   try{await api("admin/spin/reset","POST");loadSpin()}catch(e){alert(e.message)}
+  };
+  $("#xts").onclick=async function(){
+   var i=$("#xti"),t=i.value.trim();if(!t||!openCid)return;
+   $("#xts").disabled=true;
+   try{await api("admin/chat/"+openCid,"POST",{text:t});i.value="";await loadTh();pollChats()}catch(e){alert(e.message)}
+   $("#xts").disabled=false;
+  };
+  $("#xti").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();$("#xts").click()}};
+  $("#xtc").onclick=function(){openCid="";$("#xth").style.display="none"};
+  $("#xtd").onclick=async function(){
+   if(!openCid||!confirm("Padam semua chat dengan customer ni?"))return;
+   try{await api("admin/chat/"+openCid,"DELETE");openCid="";$("#xth").style.display="none";pollChats()}catch(e){alert(e.message)}
+  };
+ }
+ var draw0=draw;
+ draw=function(){
+  draw0();
+  if(!isAdmin()||!$("#ords"))return;
+  var d=document.createElement("div");d.innerHTML=SPH+CHH;
+  while(d.firstChild)app.appendChild(d.firstChild);
+  openCid=openCid||"";
+  bindAdmin();loadSpin();pollChats();
+  clearInterval(chT);
+  chT=setInterval(function(){if(!isAdmin()||!$("#xcl")){clearInterval(chT);return}pollChats()},8000);
+  timers.push(chT);
+ };
+})();
 </script>`;
 
 let inited = false;
@@ -706,6 +997,10 @@ async function init(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, username TEXT, real_name TEXT, phone TEXT, robux INTEGER, total REAL, promo TEXT, status TEXT, receipt TEXT, ts INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, stars INTEGER, text TEXT, ts INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS proofs (id INTEGER PRIMARY KEY AUTOINCREMENT, caption TEXT, photo TEXT, ts INTEGER)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS spins (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, uname TEXT, username TEXT, prize TEXT, ts INTEGER)"),
+    db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_day_u ON spins(day, uname)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, cid TEXT, who TEXT, name TEXT, text TEXT, ts INTEGER)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS chat_cid ON chat(cid, id)"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('stock','0')"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('note','')"),
     db.prepare("INSERT OR IGNORE INTO kv (k,v) VALUES ('acc_open','1')"),
@@ -823,6 +1118,62 @@ async function robloxLookup(name) {
   } catch (e) { return null; }
 }
 
+// ---------- Roblox lookup ramai (untuk leaderboard) ----------
+// return: { "username_kecil": {id, name, img} }
+async function robloxProfiles(names) {
+  const out = {};
+  const list = [...new Set(names.map((n) => String(n || "").trim()).filter((n) => /^[A-Za-z0-9_]{3,20}$/.test(n)))];
+  if (!list.length) return out;
+  try {
+    const r = await fetch("https://users.roblox.com/v1/usernames/users", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ usernames: list, excludeBannedUsers: true }),
+    });
+    if (!r.ok) return out;
+    const users = (await r.json()).data || [];
+    if (!users.length) return out;
+    const imgs = {};
+    try {
+      const t = await fetch(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${users.map((u) => u.id).join(",")}&size=150x150&format=Png&isCircular=false`);
+      for (const d of (await t.json()).data || []) imgs[d.targetId] = d.imageUrl || "";
+    } catch (e) {}
+    for (const u of users) out[u.requestedUsername.toLowerCase()] = { id: u.id, name: u.name, img: imgs[u.id] || "" };
+  } catch (e) {}
+  return out;
+}
+
+// ---------- Spin Wheel ----------
+// Hadiah default ni cuma contoh. Ubah di admin (bahagian Spin Wheel) sebelum guna.
+const SPIN_DEF = { limit: 5, prizes: [
+  { n: "Diskaun 5%", w: 20 }, { n: "Cuba lagi", w: 35 }, { n: "5 Robux", w: 5 },
+  { n: "Diskaun 10%", w: 10 }, { n: "Zonk", w: 29 }, { n: "10 Robux", w: 1 },
+] };
+async function getSpin(db) {
+  let c = {};
+  try { const r = await db.prepare("SELECT v FROM kv WHERE k='spin'").first(); if (r) c = JSON.parse(r.v); } catch (e) {}
+  const prizes = Array.isArray(c.prizes) && c.prizes.length >= 2 ? c.prizes : SPIN_DEF.prizes;
+  const limit = c.limit != null && Number.isFinite(+c.limit) ? Math.max(0, Math.floor(+c.limit)) : SPIN_DEF.limit;
+  return { limit, prizes };
+}
+// "Nama | peluang" satu baris satu hadiah
+function parsePrizes(t) {
+  return String(t || "").split("\n").map((l) => {
+    const [n, w] = l.split("|");
+    return { n: clean(n, 30), w: Math.min(1000, Math.max(0.1, +String(w || "1").trim() || 1)) };
+  }).filter((p) => p.n).slice(0, 12);
+}
+function pickPrize(prizes) {
+  const tot = prizes.reduce((a, p) => a + p.w, 0);
+  const r = (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) * tot;
+  let acc = 0;
+  for (let i = 0; i < prizes.length; i++) { acc += prizes[i].w; if (r < acc) return i; }
+  return prizes.length - 1;
+}
+
+// ---------- Chat ----------
+const CID_RE = /^[a-f0-9]{32}$/;
+
 // ---------- Notification Telegram ----------
 // Kalau ada gambar -> sendPhoto (caption = text). Kalau gagal -> sendMessage biasa.
 async function tg(env, text, img, buttons) {
@@ -915,6 +1266,87 @@ export default {
           "OR (?2 != '' AND SUBSTR(REPLACE(REPLACE(REPLACE(phone,'-',''),' ',''),'+',''),-9) = ?2) ORDER BY ts DESC LIMIT 5"
         ).bind(q, last9).all();
         return json(r.results);
+      }
+
+      // Leaderboard Top Buyer: order Siap sahaja (order dipadam dah hilang, Ditolak tak dikira)
+      if (path === "/api/leaderboard" && m === "GET") {
+        const ck = new Request(url.origin + "/api/leaderboard");
+        const hit = await caches.default.match(ck);
+        if (hit) return hit;
+        const r = await db.prepare(
+          "SELECT MIN(username) AS username, SUM(robux) AS total FROM orders WHERE status='Siap' AND robux > 0 GROUP BY LOWER(username) ORDER BY total DESC LIMIT 10"
+        ).all();
+        const prof = await robloxProfiles(r.results.map((x) => x.username));
+        const data = r.results.map((x) => {
+          const p = prof[String(x.username).toLowerCase()] || {};
+          return { name: p.name || x.username, total: x.total, id: p.id || 0, img: p.img || "" };
+        });
+        const res = new Response(JSON.stringify(data), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
+        ctx.waitUntil(caches.default.put(ck, res.clone()));
+        return res;
+      }
+
+      // ===== Spin Wheel (public) =====
+      if (path === "/api/spin" && m === "GET") {
+        const cfg = await getSpin(db);
+        const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(myt().date).first()).n || 0;
+        return json({ limit: cfg.limit, left: Math.max(0, cfg.limit - used), prizes: cfg.prizes.map((p) => p.n) });
+      }
+
+      if (path === "/api/spin" && m === "POST") {
+        const b = await body(req);
+        const typed = clean(b.username, 40).replace(/^@/, "");
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(typed)) return fail("Masukkan username Roblox yang betul.");
+        const cfg = await getSpin(db), day = myt().date;
+        if (cfg.limit <= 0) return fail("Spin Wheel sedang ditutup.");
+        const full = "Maaf, spin hari ni dah habis. Cuba lagi esok 🎀";
+        const dupMsg = "Username ni dah spin hari ni. Cuba lagi esok 🎀";
+        const cnt = async () => (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(day).first()).n || 0;
+        if ((await cnt()) >= cfg.limit) return fail(full);
+        const av = await robloxLookup(typed);
+        if (av && av.notFound) return fail("Username Roblox tidak dijumpai.");
+        const uname = av ? av.name : typed;
+        const dup = await db.prepare("SELECT id FROM spins WHERE day=? AND uname=?").bind(day, uname.toLowerCase()).first();
+        if (dup) return fail(dupMsg);
+        const idx = pickPrize(cfg.prizes), prize = cfg.prizes[idx];
+        try {
+          // masukkan hanya kalau baki masih ada (atomik, siapa cepat dia dapat)
+          const ins = await db.prepare("INSERT INTO spins (day,uname,username,prize,ts) SELECT ?1,?2,?3,?4,?5 WHERE (SELECT COUNT(*) FROM spins WHERE day=?1) < ?6")
+            .bind(day, uname.toLowerCase(), uname, prize.n, Date.now(), cfg.limit).run();
+          if (!ins.meta.changes) return fail(full);
+        } catch (e) {
+          if (/UNIQUE/i.test(String(e && e.message))) return fail(dupMsg);
+          throw e;
+        }
+        const left = Math.max(0, cfg.limit - (await cnt()));
+        await tg(env, `🎡 Spin Wheel\nRoblox: ${uname}\nHadiah: ${prize.n}\nBaki spin hari ni: ${left}`, av && av.img);
+        return json({ index: idx, prize: prize.n, left, prizes: cfg.prizes.map((p) => p.n) });
+      }
+
+      // ===== Chat customer <-> admin (public) =====
+      if (path === "/api/chat" && m === "GET") {
+        const cid = String(url.searchParams.get("cid") || "");
+        if (!CID_RE.test(cid)) return fail("ID chat tak sah.");
+        const after = Math.max(0, Math.floor(+url.searchParams.get("after") || 0));
+        const r = await db.prepare("SELECT id, who, text, ts FROM chat WHERE cid=? AND id>? ORDER BY id LIMIT 200").bind(cid, after).all();
+        return json(r.results);
+      }
+
+      if (path === "/api/chat" && m === "POST") {
+        const b = await body(req);
+        const cid = String(b.cid || ""), text = clean(b.text, 500), name = clean(b.name, 40);
+        if (!CID_RE.test(cid)) return fail("ID chat tak sah.");
+        if (!text) return fail("Tulis mesej dahulu.");
+        const st2 = await db.prepare("SELECT COUNT(*) AS n, MAX(ts) AS t FROM chat WHERE cid=? AND who='c'").bind(cid).first();
+        if (st2 && st2.t && Date.now() - st2.t < 2000) return fail("Terlalu laju, tunggu sekejap.");
+        if (st2 && st2.n >= 300) return fail("Chat dah penuh. Sila hubungi admin melalui WhatsApp.");
+        await db.prepare("INSERT INTO chat (cid,who,name,text,ts) VALUES (?,?,?,?,?)").bind(cid, "c", name, text, Date.now()).run();
+        if (Math.random() < 0.05) await db.prepare("DELETE FROM chat WHERE ts < ?").bind(Date.now() - 7 * 864e5).run();
+        // notify Telegram (tak spam: sekali setiap 2 minit untuk chat yang sama)
+        if (!st2 || !st2.t || Date.now() - st2.t > 120000) {
+          await tg(env, `💬 Chat customer\nNama: ${name || "Customer"}\nMesej: ${text}\n\nBalas di halaman admin (bahagian Chat Customer).`);
+        }
+        return json({ ok: true });
       }
 
       // Kod promo yang admin tekan "Paparkan" (kod lain kekal tersembunyi tapi masih sah)
@@ -1068,6 +1500,55 @@ export default {
           const an = (await db.prepare("SELECT COUNT(*) AS an FROM orders WHERE acc = 1 AND acc_status='Siap' AND COALESCE(acc_renewed,0)=0").first()).an || 0;
           sales.rm = Math.round((sales.rm + an) * 100) / 100; sales.an = an;
           return json({ config: cfg, stock, price: await getPrice(db), promos: promos.results, orders: orders.results, accOrders: accOrders.results, accOpen: await getAccOpen(db), reviews: reviews.results, proofs: proofs.results, sales, note: noteRow ? noteRow.v : "" });
+        }
+
+        // ----- Spin Wheel (admin) -----
+        if (path === "/api/admin/spin" && m === "GET") {
+          const cfg = await getSpin(db);
+          const spins = await db.prepare("SELECT username, prize, ts FROM spins WHERE day=? ORDER BY id DESC LIMIT 50").bind(myt().date).all();
+          const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(myt().date).first()).n || 0;
+          return json({ limit: cfg.limit, prizes: cfg.prizes, spins: spins.results, used });
+        }
+
+        if (path === "/api/admin/spin" && m === "POST") {
+          const b = await body(req);
+          const limit = Math.floor(+b.limit);
+          if (!(limit >= 0 && limit <= 1000)) return fail("Limit tak sah (0 - 1000).");
+          const prizes = parsePrizes(b.prizes);
+          if (prizes.length < 2) return fail("Letak sekurang-kurangnya 2 hadiah.");
+          await db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES ('spin',?)").bind(JSON.stringify({ limit, prizes })).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/spin/reset" && m === "POST") {
+          await db.prepare("DELETE FROM spins WHERE day=?").bind(myt().date).run();
+          return json({ ok: true });
+        }
+
+        // ----- Chat (admin) -----
+        if (path === "/api/admin/chats" && m === "GET") {
+          const r = await db.prepare(
+            "SELECT c.cid, c.who, c.text, c.ts, (SELECT name FROM chat n WHERE n.cid=c.cid AND n.who='c' AND n.name != '' ORDER BY n.id DESC LIMIT 1) AS name " +
+            "FROM chat c WHERE c.id IN (SELECT MAX(id) FROM chat GROUP BY cid) ORDER BY c.id DESC LIMIT 50"
+          ).all();
+          return json(r.results);
+        }
+
+        if ((mm = path.match(/^\/api\/admin\/chat\/([a-f0-9]{32})$/))) {
+          if (m === "GET") {
+            const r = await db.prepare("SELECT id, who, text, ts FROM chat WHERE cid=? ORDER BY id LIMIT 300").bind(mm[1]).all();
+            return json(r.results);
+          }
+          if (m === "POST") {
+            const text = clean((await body(req)).text, 500);
+            if (!text) return fail("Tulis mesej dahulu.");
+            await db.prepare("INSERT INTO chat (cid,who,name,text,ts) VALUES (?,?,?,?,?)").bind(mm[1], "a", "", text, Date.now()).run();
+            return json({ ok: true });
+          }
+          if (m === "DELETE") {
+            await db.prepare("DELETE FROM chat WHERE cid=?").bind(mm[1]).run();
+            return json({ ok: true });
+          }
         }
 
         if (path === "/api/admin/price" && m === "POST") {
