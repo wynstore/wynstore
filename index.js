@@ -986,6 +986,53 @@ step();
   timers.push(chT);
  };
 })();
+/* ===== PATCH 9: username spin, popup Robux, Sijil Kedai ===== */
+(function(){
+ /* admin: kotak username + butang Salin. customer: popup menang Robux */
+ function fix(){
+  document.querySelectorAll("#xsr .row:not([data-c])").forEach(function(r){
+   var b=r.querySelector("b");if(!b)return;r.dataset.c=1;
+   var d=document.createElement("div");d.className="r";
+   var i=document.createElement("input");i.value=b.textContent;i.readOnly=true;i.style.fontSize="16px";
+   var t=document.createElement("button");t.textContent="Salin";
+   t.onclick=function(){i.select();
+    navigator.clipboard.writeText(i.value).then(function(){t.textContent="✓ Disalin"},function(){t.textContent="Tekan lama nak copy"})};
+   d.appendChild(i);d.appendChild(t);r.appendChild(d);
+  });
+  document.querySelectorAll(".wres:not([data-c])").forEach(function(w){
+   w.dataset.c=1;
+   var p=w.querySelector("span");
+   if(!p||!/robux/i.test(p.textContent)||/diskaun/i.test(p.textContent))return;
+   var h=p.textContent;
+   w.innerHTML='🎉 Tahniah anda mendapatkan free robux.<br>Sila hubungi admin di ruang chat. Robux anda akan dikirim selama 24 jam.<div style="margin-top:6px;color:var(--pk)">Hadiah : '+esc(h)+'</div><button style="width:100%;margin-top:8px">Chat Admin 💬</button>';
+   w.querySelector("button").onclick=function(){
+    var x=$("#ovx");if(x)x.click();
+    var c=$("#cbtn"),bx=$("#cbox");if(c&&bx&&bx.style.display!=="flex")c.click();
+   };
+  });
+ }
+ new MutationObserver(fix).observe(document.body,{childList:true,subtree:true});
+
+ /* menu: Sijil Kedai */
+ function menu(){
+  if(isAdmin())return;
+  var m=$("#hm");if(!m||m.querySelector('a[data-v="sj"]'))return;
+  var a=document.createElement("a");a.href="#";a.setAttribute("data-v","sj");a.textContent="Sijil Kedai";
+  m.insertBefore(a,m.querySelector(".lg"));
+  a.addEventListener("click",function(){
+   var all=document.querySelectorAll("#ov"),ov=all[all.length-1];if(!ov)return;
+   var c=document.createElement("div");c.className="c";
+   c.innerHTML='<img src="/sijil.jpg" alt="Sijil Wyn Store" style="display:block;width:100%"><div class="m" style="text-align:center">Tekan gambar untuk besarkan</div>';
+   c.querySelector("img").onclick=function(){zoom("/sijil.jpg")};
+   var b=ov.querySelector("#ovb");b.innerHTML="";b.appendChild(c);
+   ov.querySelector("#ovt").textContent="Sijil Kedai";
+   ov.querySelector("#ovs").textContent="";
+   ov.classList.add("on");ov.scrollTop=0;document.body.style.overflow="hidden";
+  });
+ }
+ var sh9=shop;shop=function(){sh9();menu()};
+ menu();
+})();
 </script>`;
 
 let inited = false;
