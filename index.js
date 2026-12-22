@@ -797,7 +797,8 @@ step();
    +'<div class="m wl" style="text-align:center"></div>'
    +'<input class="wu" readonly placeholder="Order 100 Robux ke atas" autocapitalize="off" autocomplete="off" style="margin-top:8px">'
    +'<div class="e we"></div>'
-   +'<button class="wb" style="width:100%;margin-top:4px;font-size:1.1rem">SPIN 🎡</button>'
+   +'<button class="wb" style="width:100%;margin-top:4px;font-size:1.1rem">SPIN 1x 🎡</button>'
+   +'<button class="wa g" style="width:100%;margin-top:8px;font-size:1.05rem;display:none"></button>'
    +'<div class="wr"></div>'
    +'<div class="m" style="margin-top:12px"><b>Hadiah :</b><br>'+P.map(esc).join(" • ")+'</div>';
   var q=function(k){return c.querySelector(k)},cv=q("canvas"),ww=q(".ww");
@@ -806,31 +807,46 @@ step();
    var l=q(".wl");
    if(I.limit<=0)l.innerHTML="Spin Wheel sedang ditutup.";
    else if(I.left<=0)l.innerHTML="Spin hari ni dah habis. Cuba lagi esok 🎀";
-   else if(!I.can)l.innerHTML="Order 100 Robux ke atas untuk dapat 1 spin 🎀";
-   else l.innerHTML="Baki spin hari ni : <b>"+I.left+"</b> / "+I.limit;
+   else if(!I.can)l.innerHTML="Setiap 100 Robux dapat 1 spin 🎀";
+   else l.innerHTML="Spin anda : <b>"+I.mine+"</b>"+(I.unlimited?"":"<br>Baki spin hari ni : <b>"+I.left+"</b> / "+I.limit);
    if(I.can)q(".wu").value=I.username;
-   q(".wb").disabled=busy||!I.can||I.left<=0||I.limit<=0;
+   q(".wb").disabled=q(".wa").disabled=busy||!I.can||I.left<=0||I.limit<=0;
+   var na=I.can?Math.min(I.mine,I.left):0;
+   q(".wa").style.display=na>1?"":"none";q(".wa").textContent="SPIN SEMUA ("+na+"x) 🎡";
   }
   lab();
-  q(".wb").onclick=async function(){
+  function hasil(u,L){
+   var free=false,lain=false,kira={};
+   L.forEach(function(p){kira[p]=(kira[p]||0)+1;if(/cuba lagi|zonk/i.test(p))return;if(/robux/i.test(p)&&!/diskaun/i.test(p))free=true;else lain=true});
+   var senarai=Object.keys(kira).map(function(p){return '<span style="color:var(--pk)">'+esc(p)+'</span>'+(L.length>1?" x"+kira[p]:"")}).join("<br>");
+   var nota=[];
+   if(free)nota.push("Admin akan semak dan menghantar Free Robux kepada anda selama 24 jam .");
+   if(lain)nota.push("Screenshot skrin ni dan chat admin untuk tuntut hadiah 🎀");
+   if(!nota.length)nota.push("Sila cuba lagi dan selamat berjaya 🎉");
+   q(".wr").innerHTML='<div class="wres">'+(free||lain?"Tahniah":"Maaf")+' , '+esc(u)+'<br>Anda mendapatkan : '+(L.length>1?"<br>":"")+senarai+'<div style="margin-top:6px;font-weight:400">'+nota.join("<br>")+'</div></div>';
+  }
+  async function spin(n){
    var e=q(".we"),u=q(".wu").value.trim().replace(/^@/,"");
    e.textContent="";q(".wr").innerHTML="";
    if(!u){e.textContent="Masukkan username Roblox anda.";return}
    busy=true;lab();
-   var r;
-   try{r=await api("spin","POST",{order:oid})}
-   catch(x){busy=false;e.textContent=x.status?x.message:"Gagal. Cuba lagi.";try{I=await load()}catch(y){}lab();return}
+   var L=[],r;
+   while(L.length<n){
+    var x;
+    try{x=await api("spin","POST",{order:oid})}
+    catch(err){e.textContent=err.status?err.message:"Gagal. Cuba lagi.";break}
+    r=x;L.push(r.prize);
+    if(n>1)q(".wr").innerHTML='<div class="wres">Spinning... '+L.length+' / '+n+'</div>';
+   }
+   if(!r){busy=false;try{I=await load()}catch(y){}lab();return}
    if(JSON.stringify(r.prizes)!==JSON.stringify(P)){P=r.prizes;wheel(cv,P)}
    var sg=360/P.length,ctr=(r.index+.5)*sg+(Math.random()-.5)*sg*.6;
    rot+=360*6+((((-ctr-rot)%360)+360)%360);
    ww.style.transform="rotate("+rot+"deg)";
-   setTimeout(function(){
-    busy=false;I.left=r.left;I.can=false;lab();
-    var kalah=/cuba lagi|zonk/i.test(r.prize),free=/robux/i.test(r.prize)&&!/diskaun/i.test(r.prize);
-    q(".wr").innerHTML='<div class="wres">'+(kalah?'Maaf':'Tahniah')+' , '+esc(u)+'<br>Anda mendapatkan : <span style="color:var(--pk)">'+esc(r.prize)+'</span><div style="margin-top:6px;font-weight:400">'
-     +(kalah?'Sila cuba lagi dan selamat berjaya 🎉':free?'Admin akan semak dan menghantar Free Robux kepada anda selama 24 jam .':'Screenshot skrin ni dan chat admin untuk tuntut hadiah 🎀')+'</div></div>';
-   },4800);
-  };
+   setTimeout(function(){busy=false;I.left=r.left;I.mine=r.mine;I.can=r.mine>0;lab();hasil(u,L)},4800);
+  }
+  q(".wb").onclick=function(){spin(1)};
+  q(".wa").onclick=function(){spin(Math.min(I.mine,I.left))};
  }
  function fixUI8(){
   if(isAdmin())return;
@@ -926,7 +942,7 @@ step();
  boot();
 
  /* ---------- PANEL ADMIN: Spin Wheel + Chat Customer ---------- */
- var SPH='<div class="c" id="xspin"><h2>🎀 Spin Wheel</h2><div class="m">Limit spin sehari (semua orang kongsi, siapa cepat dia dapat). 0 = tutup spin.</div><input id="xsl" type="number" min="0" max="1000"><div class="m" style="margin-top:6px">Hadiah: satu baris satu hadiah, format <b>Nama | peluang</b> (peluang besar = senang keluar). Min 2, max 12.</div><textarea id="xsp" rows="7" style="font-size:16px"></textarea><button id="xss" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="xsm" style="margin-top:6px"></div><div style="margin-top:12px"><b>Spin hari ni</b> <span class="m" id="xsc"></span></div><div id="xsr"></div><button class="g" id="xsx" style="margin-top:8px;padding:6px 14px">Reset spin hari ni</button></div>';
+ var SPH='<div class="c" id="xspin"><h2>🎀 Spin Wheel</h2><div class="m">Limit spin sehari (semua orang kongsi, siapa cepat dia dapat). 0 = tutup spin.</div><input id="xsl" type="number" min="0" max="1000"><button class="g" id="xsu" style="width:100%">Unlimited : OFF</button><div class="m" style="margin-top:6px">Hadiah: satu baris satu hadiah, format <b>Nama | peluang</b> (peluang besar = senang keluar). Min 2, max 12.</div><textarea id="xsp" rows="7" style="font-size:16px"></textarea><button id="xss" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="xsm" style="margin-top:6px"></div><div style="margin-top:12px"><b>Spin hari ni</b> <span class="m" id="xsc"></span></div><div id="xsr"></div><button class="g" id="xsx" style="margin-top:8px;padding:6px 14px">Reset spin hari ni</button></div>';
  var CHH='<div class="c" id="xchat"><h2>💬 Chat Customer</h2><div id="xcl" style="max-height:240px;overflow-y:auto"></div><div id="xth" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--ln)"><div class="m" id="xtn"></div><div id="xtm" style="max-height:280px;overflow-y:auto;padding:4px 0"></div><div class="r" style="margin-top:6px"><input id="xti" placeholder="Balas..." style="font-size:16px"><button id="xts">Hantar</button></div><div class="r" style="margin-top:6px"><button class="g" id="xtc">Tutup</button><button class="g" id="xtd">Padam chat</button></div></div></div>';
  var openCid="",nmap={},chT=0;
 
@@ -934,7 +950,8 @@ step();
   var R;try{R=await api("admin/spin")}catch(e){return}
   var l=$("#xsl");if(!l)return;
   if(!l.dataset.f){l.value=R.limit;$("#xsp").value=R.prizes.map(function(p){return p.n+" | "+p.w}).join("\n");l.dataset.f="1"}
-  $("#xsc").textContent=R.used+" / "+R.limit;
+  $("#xsc").textContent=R.used+" / "+(R.unlimited?"Unlimited":R.limit);
+  var ub=$("#xsu");ub.dataset.on=R.unlimited?"1":"";ub.textContent="Unlimited : "+(R.unlimited?"ON ✓":"OFF");ub.className=R.unlimited?"":"g";l.disabled=!!R.unlimited;
   $("#xsr").innerHTML=R.spins.length?R.spins.map(function(x){return '<div class="row" data-sid="'+x.id+'" data-dn="'+(x.done?1:0)+'"><b>'+esc(x.username)+'</b> • '+esc(x.prize)+' <span class="m">'+tmx(x.ts)+'</span></div>'}).join(""):'<div class="m">Belum ada spin hari ni.</div>';
  }
  async function pollChats(){
@@ -961,6 +978,11 @@ step();
    var m=$("#xsm");m.className="m";m.textContent="Menyimpan...";
    try{await api("admin/spin","POST",{limit:+$("#xsl").value,prizes:$("#xsp").value});m.textContent="✓ Disimpan";$("#xsl").dataset.f="";loadSpin()}
    catch(e){m.className="e";m.textContent=e.message}
+  };
+  $("#xsu").onclick=async function(){
+   var b=$("#xsu");b.disabled=true;
+   try{await api("admin/spin/unlimited","POST",{on:!b.dataset.on});await loadSpin()}catch(e){alert(e.message)}
+   b.disabled=false;
   };
   $("#xsx").onclick=async function(){
    if(!confirm("Reset spin hari ni? Semua orang boleh spin balik."))return;
@@ -1285,7 +1307,8 @@ async function getSpin(db) {
   try { const r = await db.prepare("SELECT v FROM kv WHERE k='spin'").first(); if (r) c = JSON.parse(r.v); } catch (e) {}
   const prizes = Array.isArray(c.prizes) && c.prizes.length >= 2 ? c.prizes : SPIN_DEF.prizes;
   const limit = c.limit != null && Number.isFinite(+c.limit) ? Math.max(0, Math.floor(+c.limit)) : SPIN_DEF.limit;
-  return { limit, prizes };
+  const unlimited = !!c.unlimited;
+  return { limit: unlimited ? 999999 : limit, saved: limit, unlimited, prizes };
 }
 // "Nama | peluang" satu baris satu hadiah
 function parsePrizes(t) {
@@ -1302,12 +1325,18 @@ function pickPrize(prizes) {
   return prizes.length - 1;
 }
 
-// Order yang layak spin: wujud, tak Ditolak, dalam 24 jam, belum guna
+// Order yang layak spin: wujud, tak Ditolak, dalam 24 jam. Setiap 100 Robux = 1 spin.
+// order_ref: spin pertama = id, seterusnya id#2, id#3 ...
 async function spinOrder(db, id) {
   id = String(id || "");
   if (!/^[\w-]{1,40}$/.test(id)) return null;
-  return db.prepare("SELECT id, username FROM orders WHERE id=?1 AND status!='Ditolak' AND robux>=100 AND ts>?2 AND NOT EXISTS (SELECT 1 FROM spins WHERE order_ref=?1)")
+  const o = await db.prepare("SELECT id, username, robux FROM orders WHERE id=? AND status!='Ditolak' AND robux>=100 AND ts>?")
     .bind(id, Date.now() - 864e5).first();
+  if (!o) return null;
+  const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE order_ref=?1 OR substr(order_ref,1,length(?1)+1)=?1||'#'").bind(id).first()).n || 0;
+  const mine = Math.floor(o.robux / 100) - used;
+  if (mine <= 0) return null;
+  return { id: o.id, username: o.username, mine, ref: used ? o.id + "#" + (used + 1) : o.id };
 }
 
 // ---------- Chat ----------
@@ -1430,12 +1459,12 @@ export default {
         const cfg = await getSpin(db);
         const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(myt().date).first()).n || 0;
         const o = await spinOrder(db, url.searchParams.get("order"));
-        return json({ can: !!o, username: o ? o.username : "", limit: cfg.limit, left: Math.max(0, cfg.limit - used), prizes: cfg.prizes.map((p) => p.n) });
+        return json({ unlimited: cfg.unlimited, can: !!o, mine: o ? o.mine : 0, username: o ? o.username : "", limit: cfg.limit, left: Math.max(0, cfg.limit - used), prizes: cfg.prizes.map((p) => p.n) });
       }
 
       if (path === "/api/spin" && m === "POST") {
         const b = await body(req);
-        const need = "Order 100 Robux ke atas dahulu. Satu order dapat satu spin 🎀";
+        const need = "Tiada baki spin. Setiap 100 Robux dapat 1 spin 🎀";
         const o = await spinOrder(db, b.order);
         if (!o) return fail(need);
         const cfg = await getSpin(db), day = myt().date;
@@ -1444,26 +1473,28 @@ export default {
         const cnt = async () => (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(day).first()).n || 0;
         if ((await cnt()) >= cfg.limit) return fail(full);
         const uname = o.username;
-        const av = await robloxLookup(uname);
         const idx = pickPrize(cfg.prizes), prize = cfg.prizes[idx];
         try {
           // masukkan hanya kalau baki masih ada (atomik, siapa cepat dia dapat)
           const ins = await db.prepare("INSERT INTO spins (day,uname,username,prize,ts,order_ref) SELECT ?1,?2,?3,?4,?5,?7 WHERE (SELECT COUNT(*) FROM spins WHERE day=?1) < ?6")
-            .bind(day, uname.toLowerCase(), uname, prize.n, Date.now(), cfg.limit, o.id).run();
+            .bind(day, uname.toLowerCase(), uname, prize.n, Date.now(), cfg.limit, o.ref).run();
           if (!ins.meta.changes) return fail(full);
         } catch (e) {
           if (/UNIQUE/i.test(String(e && e.message))) return fail(need);
           throw e;
         }
         const left = Math.max(0, cfg.limit - (await cnt()));
-        await tg(env, `🎡 Spin Wheel\nRoblox: ${uname}\nHadiah: ${prize.n}\nBaki spin hari ni: ${left}`, av && av.img);
-        return json({ index: idx, prize: prize.n, left, prizes: cfg.prizes.map((p) => p.n) });
+        if (!/cuba lagi|zonk/i.test(prize.n)) {
+          const av = await robloxLookup(uname);
+          await tg(env, `🎡 Spin Wheel\nRoblox: ${uname}\nHadiah: ${prize.n}\nBaki spin hari ni: ${cfg.unlimited ? "Unlimited" : left}`, av && av.img);
+        }
+        return json({ index: idx, prize: prize.n, left, mine: o.mine - 1, prizes: cfg.prizes.map((p) => p.n) });
       }
 
       if (path === "/api/spin/done" && m === "GET") {
         const ids = String(url.searchParams.get("orders") || "").split(",").filter((x) => /^[\w-]{1,40}$/.test(x)).slice(0, 10);
         if (!ids.length) return json([]);
-        const r = await db.prepare(`SELECT id, prize FROM spins WHERE done=1 AND order_ref IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
+        const r = await db.prepare(`SELECT id, prize FROM spins WHERE done=1 AND substr(order_ref,1,instr(order_ref||'#','#')-1) IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
         return json(r.results);
       }
 
@@ -1651,7 +1682,7 @@ export default {
           const cfg = await getSpin(db);
           const spins = await db.prepare("SELECT id, username, prize, ts, done FROM spins WHERE day=? ORDER BY id DESC LIMIT 50").bind(myt().date).all();
           const used = (await db.prepare("SELECT COUNT(*) AS n FROM spins WHERE day=?").bind(myt().date).first()).n || 0;
-          return json({ limit: cfg.limit, prizes: cfg.prizes, spins: spins.results, used });
+          return json({ limit: cfg.saved, unlimited: cfg.unlimited, prizes: cfg.prizes, spins: spins.results, used });
         }
 
         if (path === "/api/admin/spin" && m === "POST") {
@@ -1660,7 +1691,13 @@ export default {
           if (!(limit >= 0 && limit <= 1000)) return fail("Limit tak sah (0 - 1000).");
           const prizes = parsePrizes(b.prizes);
           if (prizes.length < 2) return fail("Letak sekurang-kurangnya 2 hadiah.");
-          await db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES ('spin',?)").bind(JSON.stringify({ limit, prizes })).run();
+          await db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES ('spin',?)").bind(JSON.stringify({ limit, prizes, unlimited: (await getSpin(db)).unlimited })).run();
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/spin/unlimited" && m === "POST") {
+          const cur = await getSpin(db), on = !!(await body(req)).on;
+          await db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES ('spin',?)").bind(JSON.stringify({ limit: cur.saved, prizes: cur.prizes, unlimited: on })).run();
           return json({ ok: true });
         }
 
