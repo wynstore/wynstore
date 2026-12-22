@@ -826,7 +826,9 @@ step();
    ww.style.transform="rotate("+rot+"deg)";
    setTimeout(function(){
     busy=false;I.left=r.left;I.can=false;lab();
-    q(".wr").innerHTML='<div class="wres">🎉 Tahniah '+esc(u)+'!<br>Anda dapat : <span style="color:var(--pk)">'+esc(r.prize)+'</span><div class="m" style="margin-top:6px;font-weight:400">Screenshot skrin ni dan chat admin untuk tuntut hadiah 🎀</div></div>';
+    var kalah=/cuba lagi|zonk/i.test(r.prize),free=/robux/i.test(r.prize)&&!/diskaun/i.test(r.prize);
+    q(".wr").innerHTML='<div class="wres">'+(kalah?'Maaf':'Tahniah')+' , '+esc(u)+'<br>Anda mendapatkan : <span style="color:var(--pk)">'+esc(r.prize)+'</span><div style="margin-top:6px;font-weight:400">'
+     +(kalah?'Sila cuba lagi dan selamat berjaya 🎉':free?'Admin akan semak dan menghantar Free Robux kepada anda selama 24 jam .':'Screenshot skrin ni dan chat admin untuk tuntut hadiah 🎀')+'</div></div>';
    },4800);
   };
  }
@@ -992,7 +994,7 @@ step();
 })();
 /* ===== PATCH 9: username spin, popup Robux, Sijil Kedai ===== */
 (function(){
- /* admin: kotak username + butang Salin. customer: popup menang Robux */
+ /* admin: kotak username + butang Salin. */
  function fix(){
   document.querySelectorAll("#xsr .row:not([data-c])").forEach(function(r){
    var b=r.querySelector("b");if(!b)return;r.dataset.c=1;
@@ -1010,17 +1012,6 @@ step();
     catch(e){alert(e.message);dn.disabled=false}
    };
    d.appendChild(i);d.appendChild(t);d.appendChild(dn);r.appendChild(d);
-  });
-  document.querySelectorAll(".wres:not([data-c])").forEach(function(w){
-   w.dataset.c=1;
-   var p=w.querySelector("span");
-   if(!p||!/robux/i.test(p.textContent)||/diskaun/i.test(p.textContent))return;
-   var h=p.textContent;
-   w.innerHTML='🎉 Tahniah anda mendapatkan free robux.<br>Sila hubungi admin di ruang chat. Robux anda akan dikirim selama 24 jam.<div style="margin-top:6px;color:var(--pk)">Hadiah : '+esc(h)+'</div><button style="width:100%;margin-top:8px">Chat Admin 💬</button>';
-   w.querySelector("button").onclick=function(){
-    var x=$("#ovx");if(x)x.click();
-    var c=$("#cbtn"),bx=$("#cbox");if(c&&bx&&bx.style.display!=="flex")c.click();
-   };
   });
  }
  new MutationObserver(fix).observe(document.body,{childList:true,subtree:true});
