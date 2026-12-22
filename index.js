@@ -1106,6 +1106,23 @@ step();
  }
  setTimeout(chk,1500);setInterval(chk,20000);
 })();
+/* ===== PATCH 13: susun menu, buang Whatsapp Admin ===== */
+(function(){
+ var ORD=["lb","sp","ck","wn","qq","sj"];
+ function fix(){
+  if(isAdmin())return;
+  var m=$("#hm");if(!m)return;
+  var wa=m.querySelector('a[data-v="wa"]');if(wa)wa.remove();
+  var items=ORD.map(function(v){return m.querySelector('a[data-v="'+v+'"]')}).filter(Boolean);
+  var cur=[].slice.call(m.querySelectorAll("a[data-v]"));
+  if(cur.length===items.length&&cur.every(function(a,i){return a===items[i]}))return;
+  var lg=m.querySelector(".lg");
+  items.forEach(function(a){lg?m.insertBefore(a,lg):m.appendChild(a)});
+ }
+ var sh13=shop;shop=function(){sh13();fix()};
+ fix();
+ setInterval(fix,500);
+})();
 </script>`;
 
 let inited = false;
