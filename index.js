@@ -1230,6 +1230,11 @@ step();
    +(D.qr||[]).map(function(q,i){return '<div><img data-qt="'+(i+1)+'" src="'+q.src+'" alt="QR '+(i+1)+'" style="cursor:pointer;width:100%;border:4px solid '+(q.on?"#e8628f":"transparent")+';opacity:'+(q.on?1:.35)+'"><div class="m">'+["Touch \'n Go","DuitNow","Bank","Boost Bank","ShopeePay"][i]+'</div><b>'+(q.on?"✓ Dipaparkan":"Disorok")+'</b><button class="g" data-qu="'+(i+1)+'" style="width:100%;margin-top:6px;padding:6px">Tukar gambar</button><button class="'+(q.mt?"":"g")+'" data-qm="'+(i+1)+'" style="width:100%;margin-top:6px;padding:6px">Maintenance : '+(q.mt?"ON":"OFF")+'</button><input type="file" accept="image/*" data-qf="'+(i+1)+'" style="display:none"></div>'}).join("")
    +'</div></div>';
   app.appendChild(c);
+  var lw=document.createElement("div");lw.style.marginTop="14px";
+  lw.innerHTML='<b>🔗 LINK DUITNOW TNG</b><div class="m">Paste link bayaran. Kosongkan untuk sorok pilihan ni.</div><input id="xlk" type="url" placeholder="https://..."><button style="width:100%">Simpan link</button>';
+  c.querySelector("#xqr").appendChild(lw);
+  lw.querySelector("input").value=D.link||"";
+  lw.querySelector("button").onclick=function(){act("admin/link","POST",{link:lw.querySelector("input").value})};
   c.querySelectorAll("[data-qt]").forEach(function(e){e.onclick=function(){var n=+e.dataset.qt;act("admin/qr","POST",{n:n,on:!D.qr[n-1].on})}});
   c.querySelectorAll("[data-qm]").forEach(function(b){b.onclick=function(){var n=+b.dataset.qm;act("admin/qr","POST",{n:n,mt:!D.qr[n-1].mt})}});
   c.querySelectorAll("[data-qu]").forEach(function(b){b.onclick=function(){c.querySelector('[data-qf="'+b.dataset.qu+'"]').click()}});
@@ -1316,7 +1321,7 @@ step();
 })();
 /* ===== PATCH 18: website - customer tick QR, baru QR keluar ===== */
 (function(){
- var NM=["QR TOUCH N GO","QR DUITNOW","QR BANK","QR BOOST BANK","QR SHOPEEPAY"],pilih=-1;
+ var NM=["QR TOUCH N GO","QR DUITNOW","QR BANK","QR BOOST BANK","QR SHOPEEPAY","LINK DUITNOW TNG"],pilih=-1;
  var c=document.createElement("style");
  c.textContent="html body .qo{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-top:8px;border:2px solid #f5bfd1;border-radius:99px;background:#fff;font-weight:700;cursor:pointer}"
   +"html body .qo.on{border-color:#e8628f;background:#fde0ea}"
@@ -1324,21 +1329,28 @@ step();
  document.head.appendChild(c);
  function pakai(){
   var L=$("#qrl");if(!L||!st.qr||isAdmin())return;
-  var sig=JSON.stringify(st.qr)+pilih;
+  var sig=JSON.stringify(st.qr)+pilih+(st.link||"")+($("#tot")||{}).textContent;
+  if(pilih===5&&!st.link)pilih=-1;
   if(L.dataset.s===sig)return;L.dataset.s=sig;
-  if(pilih>=0&&(!st.qr[pilih].on||st.qr[pilih].mt))pilih=-1;
+  if(pilih>=0&&pilih<5&&(!st.qr[pilih].on||st.qr[pilih].mt))pilih=-1;
   L.innerHTML="";
-  st.qr.forEach(function(q,i){
+  st.qr.concat(st.link?[{on:true}]:[]).forEach(function(q,i){
    if(!q.on)return;
    var l=document.createElement("label");l.className="qo"+(pilih===i?" on":"");
    l.innerHTML='<input type="checkbox"'+(pilih===i?" checked":"")+(q.mt?" disabled":"")+'><span>'+NM[i]+'</span>'+(q.mt?'<span class="m">🛠️ Maintenance</span>':"");
    l.querySelector("input").onchange=function(){pilih=this.checked?i:-1;pakai()};
    L.appendChild(l);
   });
+  if(pilih===5){
+   var a=document.createElement("a");a.href=st.link;a.target="_blank";a.rel="noopener";
+   a.textContent="Tekan untuk bayar ("+$("#tot").textContent+")";
+   a.style.cssText="display:block;margin-top:12px;padding:14px;border-radius:99px;background:#e8628f;color:#fff;font-weight:800;text-align:center;text-decoration:none";
+   L.appendChild(a);
+  }
   var im=L.parentNode.querySelector("img[data-z]"),q=st.qr[pilih];
   if(q){im.src=q.src;im.dataset.z=q.src;im.alt=NM[pilih]}
   im.style.display=q?"block":"none";$("#qrh").style.display=q?"":"none";
-  if(!st.qr.some(function(x){return x.on&&!x.mt}))L.innerHTML+='<div class="e">QR tidak tersedia buat masa ini. Jangan buat bayaran dulu.</div>';
+  if(!st.link&&!st.qr.some(function(x){return x.on&&!x.mt}))L.innerHTML+='<div class="e">QR tidak tersedia buat masa ini. Jangan buat bayaran dulu.</div>';
  }
  var api18=api;
  api=function(p,m,d){
@@ -1421,6 +1433,8 @@ function isOpen(cfg) {
 }
 const getKv = async (db, k) => ((await db.prepare("SELECT v FROM kv WHERE k=?").bind(k).first()) || {}).v;
 const setKv = (db, k, v) => db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES (?,?)").bind(k, String(v)).run();
+// link TNG default, boleh tukar / kosongkan di admin
+const TNG_LINK = "https://payment.tngdigital.com.my/sc/bDLoxknM96";
 const QR_FILES = ["/qr-tng.jpg", "/qr-duitnow.jpg", "/qr-bank.jpg", "/qr-boost.jpg", "/qr-shopee.jpg"];
 async function getQr(db) {
   return Promise.all(QR_FILES.map(async (file, i) => {
@@ -1640,7 +1654,7 @@ export default {
       // ===== Public =====
       if (path === "/api/state" && m === "GET") {
         const cfg = await getCfg(db);
-        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), acc: await getAccOpen(db), qr: await getQr(db) });
+        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), acc: await getAccOpen(db), qr: await getQr(db), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
       }
 
       let qm;
@@ -1773,7 +1787,7 @@ export default {
         let username = clean(b.username, 40).replace(/^@/, ""); const phone = clean(b.phone, 20);
         const robux = Math.floor(+b.robux);
         const acc = 0;
-        const pay = ["QR TOUCH N GO", "QR DUITNOW", "QR BANK", "QR BOOST BANK", "QR SHOPEEPAY"][b.pay] || "";
+        const pay = ["QR TOUCH N GO", "QR DUITNOW", "QR BANK", "QR BOOST BANK", "QR SHOPEEPAY", "LINK DUITNOW TNG"][b.pay] || "";
         const receipt = String(b.receipt || "");
         if (!username || !phone) return fail("Sila lengkapkan maklumat.");
         if (!(Number.isInteger(+b.robux) && ((robux >= 10 && robux <= 1000000) || (acc && robux === 0)))) return fail(acc ? "Robux: 0 (account sahaja) atau minimum 10." : "Minimum 10 Robux.");
@@ -1917,7 +1931,7 @@ export default {
           const accOrders = await db.prepare("SELECT id, username, phone, robux, total, acc_status, ts FROM orders WHERE acc = 1 ORDER BY ts DESC LIMIT 100").all();
           const an = (await db.prepare("SELECT COUNT(*) AS an FROM orders WHERE acc = 1 AND acc_status='Siap' AND COALESCE(acc_renewed,0)=0").first()).an || 0;
           sales.rm = Math.round((sales.rm + an) * 100) / 100; sales.an = an;
-          return json({ config: cfg, stock, price: await getPrice(db), promos: promos.results, orders: orders.results, accOrders: accOrders.results, accOpen: await getAccOpen(db), qr: await getQr(db), reviews: reviews.results, proofs: proofs.results, sales, note: noteRow ? noteRow.v : "" });
+          return json({ config: cfg, stock, price: await getPrice(db), promos: promos.results, orders: orders.results, accOrders: accOrders.results, accOpen: await getAccOpen(db), qr: await getQr(db), link: (await getKv(db, "tnglink")) ?? TNG_LINK, reviews: reviews.results, proofs: proofs.results, sales, note: noteRow ? noteRow.v : "" });
         }
 
         // ----- Spin Wheel (admin) -----
@@ -1981,6 +1995,13 @@ export default {
             await db.prepare("DELETE FROM chat WHERE cid=?").bind(mm[1]).run();
             return json({ ok: true });
           }
+        }
+
+        if (path === "/api/admin/link" && m === "POST") {
+          const link = String((await body(req)).link || "").trim();
+          if (link && !/^https:\/\/[^\s"'<>]{4,400}$/.test(link)) return fail("Link mesti bermula dengan https://");
+          await setKv(db, "tnglink", link);
+          return json({ ok: true });
         }
 
         if (path === "/api/admin/qr" && m === "POST") {
