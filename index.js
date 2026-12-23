@@ -1211,14 +1211,62 @@ step();
   +"html body #xik i{display:block;font-style:normal;font-size:1.6rem}"
   +"html body #xik em{display:none;position:absolute;top:-8px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:#e5294f;border:2px solid #fff;color:#fff;font-style:normal;font-size:.8rem;line-height:20px}"
   +"html body .xhide{display:none!important}"
-  +"html body #nt{height:140px!important}";
+  +"html body #nt{height:140px!important}"
+  +"html body #app #xik button[data-k=ok]{grid-column:span 2}"
+  +"html body .kg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}"
+  +"html body #app .kg button{padding:12px 0;font-size:1.2rem}"
+  +"html body #kd{text-align:right;font-size:1.6rem;font-weight:800;min-height:52px}"
+  +"html body #xsiap [data-s]{flex:1;padding:12px 8px}html body #xsiap [data-od]{padding:12px 14px}"
+  +"html body #xsiap{max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}";
  document.head.appendChild(s);
  var buka="";
- var L=[["wk","⏰","Waktu operasi","#o1"],["nt","📝","Catatan","#nt"],["pm","🎟️","Kod promo","#pn"],["sp","🎡","Spin Wheel","#xsl"],["ch","💬","Chat customer","#xcl"],["rv","⭐","Review","#xrv"]];
+ var L=[["ok","✅","Order siap","#xsiap"],["wk","⏰","Waktu operasi","#o1"],["nt","📝","Catatan","#nt"],["pm","🎟️","Kod promo","#pn"],["sp","🎡","Spin Wheel","#xsl"],["ch","💬","Chat customer","#xcl"],["rv","⭐","Review","#xrv"],["kl","🧮","Kalkulator","#xcalc"]];
+ var ks="";
+ /* kira tanpa eval: darab/bahagi dulu, baru tambah/tolak */
+ function kira(t){
+  var a=t.match(/\d*\.?\d+|[-+×÷]/g);if(!a||a.join("")!==t||!/\d$/.test(t))return null;
+  var sign=1;if(a[0]==="-"){a.shift();sign=-1}
+  var tot=0,cur=sign*parseFloat(a[0]),op="+";
+  for(var i=1;i<a.length;i+=2){var o=a[i],n=parseFloat(a[i+1]);if(isNaN(n))return null;
+   if(o==="×")cur*=n;else if(o==="÷")cur/=n;else{tot+=cur;cur=o==="+"?n:-n}}
+  tot+=cur;return isFinite(tot)?String(Math.round(tot*10000)/10000):null;
+ }
+ function mkCalc(){
+  var c=document.createElement("div");c.className="c";
+  c.innerHTML='<h2>🧮 Kalkulator</h2><div id="xcalc"><input id="kd" readonly aria-label="Kiraan"><div class="kg">'
+   +["C","⌫","÷","×","7","8","9","-","4","5","6","+","1","2","3","=","0","00","."].map(function(k){return '<button class="'+(/^[\d.]+$/.test(k)?"g":"")+'" data-kk="'+k+'">'+k+'</button>'}).join("")
+   +'</div></div>';
+  app.appendChild(c);
+  var d=c.querySelector("#kd");d.value=ks;
+  c.querySelector(".kg").onclick=function(e){
+   var b=e.target.closest("[data-kk]");if(!b)return;var k=b.dataset.kk;
+   if(k==="C")ks="";else if(k==="⌫")ks=ks.slice(0,-1);
+   else if(k==="="){var r=kira(ks);if(r!==null)ks=r}
+   else if(/[+×÷-]/.test(k)){if(ks)ks=ks.replace(/[-+×÷]$/,"")+k}
+   else ks+=k;
+   d.value=ks;
+  };
+ }
+ /* order Siap dipindahkan dari senarai bawah ke dalam butang "Order siap" */
+ var ords16=ords;
+ ords=function(){
+  ords16();
+  var box=$("#ords"),done=$("#xsiap");if(!box||!done)return;
+  var pos=done.scrollTop;done.innerHTML="";
+  [].slice.call(box.querySelectorAll(":scope>.row")).forEach(function(r,i){if(D.orders[i]&&D.orders[i].status==="Siap")done.appendChild(r)});
+  var n=done.children.length;
+  if(!n)done.innerHTML='<div class="m">Belum ada order siap.</div>';
+  if(!box.children.length)box.innerHTML='<div class="m">Tiada order yang perlu diproses 🎀</div>';
+  done.scrollTop=pos;
+  var t=$("#xjum");if(t)t.textContent=" ("+n+")";
+ };
  var draw16=draw;
  draw=function(){
   draw16();
   if(!isAdmin()||!$("#ords"))return;
+  var kc=document.createElement("div");kc.className="c";
+  kc.innerHTML='<h2>✅ Order siap</h2><div id="xsiap"></div>';app.appendChild(kc);
+  mkCalc();
   var bar=document.createElement("div");bar.id="xik";
   var kad={};
   L.forEach(function(x){var e=$(x[3]);if(!e)return;kad[x[0]]=e.closest(".c")});
@@ -1229,7 +1277,7 @@ step();
   L.forEach(function(x){
    var c=kad[x[0]];if(!c)return;
    var b=document.createElement("button");b.dataset.k=x[0];
-   b.innerHTML="<i>"+x[1]+"</i>"+x[2]+"<em></em>";
+   b.innerHTML="<i>"+x[1]+"</i>"+x[2]+(x[0]==="ok"?'<span id="xjum"></span>':"")+"<em></em>";
    bar.appendChild(b);
    c.style.margin="12px 0";last.after(c);last=c;
    b.onclick=function(){buka=buka===x[0]?"":x[0];papar()};
@@ -1240,6 +1288,7 @@ step();
    bar.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.dataset.k===buka)});
   }
   papar();
+  ords();
   /* nombor merah: berapa customer tunggu balas */
   var cl=$("#xcl"),em=bar.querySelector('[data-k="ch"] em');
   if(cl&&em)new MutationObserver(function(){var n=cl.querySelectorAll(".b").length;em.textContent=n;em.style.display=n?"block":"none"}).observe(cl,{childList:true});
