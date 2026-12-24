@@ -1364,6 +1364,135 @@ step();
  var sh18=shop;shop=function(){pilih=-1;sh18();pakai()};
  pakai();
 })();
+/* ===== PATCH 19: tick Bawah 16 / Acc Select & Kids, atas review ===== */
+(function(){
+ function pasang(){
+  var rs=$("#rsum");
+  if(isAdmin()||!rs||$("#xkid"))return;
+  var rv=rs.closest(".c");
+  var k=document.createElement("div");k.className="c sm";k.id="xkid";
+  k.innerHTML='<h2>🎀 Bawah 16+ / Acc Select &amp; Kids ?</h2>'
+   +'<label class="r" style="cursor:pointer"><input type="checkbox" id="xkc" style="flex:0 0 22px;width:22px;height:22px;accent-color:#e8628f"><span>Tick : Sila tick disini</span></label>'
+   +'<div class="m hide" id="xkn" style="margin-top:8px">Akaun anda perlu Parental Control yang dipautkan kepada ibu bapa / penjaga anda sendiri. Minta kebenaran mereka sebelum membeli 🎀</div>';
+  rv.parentNode.insertBefore(k,rv);
+  k.querySelector("#xkc").onchange=function(){$("#xkn").classList.toggle("hide",!this.checked)};
+  var ikut=function(){k.classList.toggle("hide",rv.classList.contains("hide"))};
+  new MutationObserver(ikut).observe(rv,{attributes:true,attributeFilter:["class"]});
+  ikut();
+ }
+ var sh19=shop;shop=function(){sh19();pasang()};
+ pasang();
+})();
+/* ===== PATCH 20: kad robux kecil + noted boleh edit di admin ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent=
+  "html body #app .rb{padding:8px 10px}"
+  +"html body #app .rb>h2{font-size:.85rem;margin-bottom:6px}"
+  +"html body #app .rb .pk{gap:6px;margin-bottom:6px}"
+  +"html body #app .rb .pk button{padding:4px;font-size:.78rem;line-height:1.2;border-radius:16px}"
+  +"html body #app .rb .cst{padding:6px 8px;margin:4px 0}"
+  +"html body #app .rb .cst h2{font-size:.78rem;margin-bottom:4px}"
+  +"html body #app .rb .cst #mn,html body #app .rb .cst #pl{flex:0 0 32px;width:32px;height:32px;font-size:1.05rem}"
+  +"html body #app .rb .cst #amt{height:32px;font-size:1rem}"
+  +"html body #app .rb .tot{font-size:.95rem}"
+  +"html body #xnote{padding:8px 12px;font-size:.8rem;white-space:pre-line}";
+ document.head.appendChild(s);
+ function papar(){
+  var rs=$("#rsum");if(isAdmin()||!rs)return;
+  var rv=rs.closest(".c"),n=$("#xnote");
+  if(!n){
+   n=document.createElement("div");n.className="c";n.id="xnote";
+   rv.parentNode.insertBefore(n,rv);
+   new MutationObserver(papar).observe(rv,{attributes:true,attributeFilter:["class"]});
+  }
+  var t=st.pubnote||"";
+  if(n.textContent!==t)n.textContent=t;
+  n.classList.toggle("hide",!t||rv.classList.contains("hide"));
+ }
+ var live20=live;live=function(){live20();papar()};
+ var sh20=shop;shop=function(){sh20();papar()};
+ papar();
+ var draw20=draw;
+ draw=function(){
+  draw20();
+  if(!isAdmin()||!$("#xik"))return;
+  var c=document.createElement("div");c.className="c";
+  c.innerHTML='<h2>📌 Noted di website</h2><textarea id="xpn" rows="3" maxlength="500" style="font-size:16px" placeholder="Kosongkan untuk sorok"></textarea><button id="xps" style="width:100%">Simpan</button><div class="m" id="xpm"></div>';
+  $("#xik").after(c);
+  var t=c.querySelector("#xpn"),b=c.querySelector("#xps"),m=c.querySelector("#xpm");
+  b.disabled=true;
+  api("state").then(function(x){t.value=x.pubnote||"";b.disabled=false},function(){m.textContent="Gagal load noted. Refresh page."});
+  b.onclick=async function(){
+   try{await api("admin/pubnote","POST",{text:t.value});m.textContent="✓ Disimpan"}
+   catch(e){m.textContent="Gagal simpan: "+e.message}
+  };
+ };
+})();
+/* ===== PATCH 21: admin open/close kotak Bawah 16+ ===== */
+(function(){
+ function papar(){var k=$("#xkid");if(k)k.style.display=st.kid===false?"none":""}
+ var live21=live;live=function(){live21();papar()};
+ var sh21=shop;shop=function(){sh21();papar()};
+ papar();
+ var draw21=draw;
+ draw=function(){
+  draw21();
+  var bar=$("#xik");if(!isAdmin()||!bar)return;
+  var b=document.createElement("button"),open=true;
+  b.dataset.k="kid";b.disabled=true;
+  function label(){b.innerHTML="<i>🧒</i>Bawah 16+<br><b>"+(open?"✅ Open":"🔒 Close")+"</b>"}
+  label();bar.appendChild(b);
+  api("state").then(function(x){open=x.kid!==false;b.disabled=false;label()},function(){b.innerHTML="<i>🧒</i>Gagal load"});
+  b.onclick=async function(){
+   b.disabled=true;
+   try{await api("admin/kidbox","POST",{open:!open});open=!open;label()}
+   catch(e){alert(e.message)}
+   b.disabled=false;
+  };
+ };
+})();
+/* ===== PATCH 22: satukan stok + harga (kotak kecil), rekod jualan jadi ikon ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent="html body #app .xsk{padding:8px 12px;max-width:300px;margin-left:auto!important;margin-right:auto!important}"
+  +"html body #app .xsk h2{font-size:.85rem;margin:0 0 2px}"
+  +"html body #app .xsk input{padding:4px 10px;margin:2px 0;font-size:16px}"
+  +"html body #app .xsk button{padding:4px 10px;font-size:.85rem}"
+  +"html body #app .xsk .m{font-size:.75rem}";
+ document.head.appendChild(s);
+ var tunjuk=false;
+ var draw22=draw;
+ draw=function(){
+  draw22();
+  var bar=$("#xik"),sk=$("#sk"),pr=$("#pr"),sl=$("#slrm");
+  if(!isAdmin()||!bar||!sk||!pr||!sl)return;
+  var a=sk.closest(".c"),b=pr.closest(".c");
+  a.classList.add("xsk");
+  if(a!==b){
+   b.querySelector("h2").style.marginTop="8px";
+   while(b.firstChild)a.appendChild(b.firstChild);
+   b.remove();
+  }
+  var kad=sl.closest(".c");
+  kad.style.margin="12px 0";
+  bar.after(kad);
+  var t=document.createElement("button");t.dataset.k="jl";
+  t.innerHTML="<i>💰</i>Rekod jualan";
+  bar.appendChild(t);
+  function papar(){kad.classList.toggle("xhide",!tunjuk);t.classList.toggle("on",tunjuk)}
+  t.onclick=function(){
+   var buka=!tunjuk,lain=bar.querySelector('button.on:not([data-k="jl"])');
+   if(lain)lain.click();
+   tunjuk=buka;papar();
+  };
+  bar.addEventListener("click",function(e){
+   var x=e.target.closest("button");
+   if(x&&x.dataset.k!=="jl"&&x.dataset.k!=="kid"){tunjuk=false;papar()}
+  });
+  papar();
+ };
+})();
 </script>`;
 
 let inited = false;
@@ -1654,7 +1783,7 @@ export default {
       // ===== Public =====
       if (path === "/api/state" && m === "GET") {
         const cfg = await getCfg(db);
-        return json({ open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), acc: await getAccOpen(db), qr: await getQr(db), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
+        return json({ pubnote: (await getKv(db, "pubnote")) || "", kid: (await getKv(db, "kidbox")) !== "0", open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), acc: await getAccOpen(db), qr: await getQr(db), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
       }
 
       let qm;
@@ -1995,6 +2124,16 @@ export default {
             await db.prepare("DELETE FROM chat WHERE cid=?").bind(mm[1]).run();
             return json({ ok: true });
           }
+        }
+
+        if (path === "/api/admin/pubnote" && m === "POST") {
+          await setKv(db, "pubnote", clean((await body(req)).text, 500));
+          return json({ ok: true });
+        }
+
+        if (path === "/api/admin/kidbox" && m === "POST") {
+          await setKv(db, "kidbox", (await body(req)).open ? "1" : "0");
+          return json({ ok: true });
         }
 
         if (path === "/api/admin/link" && m === "POST") {
