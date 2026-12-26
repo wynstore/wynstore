@@ -1,3 +1,5 @@
+import { wallet, WALLET_UI } from "./wallet.js";
+
 // WynStore API - Cloudflare Worker + D1
 // Laman web dihidang terus dari Worker ni. Gambar (logo/qr/banner) dari folder public/ via ASSETS.
 
@@ -1810,7 +1812,7 @@ export default {
     const m = req.method;
     if (!path.startsWith("/api/")) {
       if (url.pathname === "/" || url.pathname === "/index.html") {
-        return new Response(PAGE.replace("</body>", () => EXTRA + "</body>"), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+        return new Response(PAGE.replace("</body>", () => EXTRA + WALLET_UI + "</body>"), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
       }
       return env.ASSETS ? env.ASSETS.fetch(req) : fail("Tak jumpa", 404);
     }
@@ -1818,6 +1820,8 @@ export default {
     if (!db) return fail("Database D1 belum disambung (binding DB).", 500);
     try {
       await init(db);
+      const wr = await wallet(req, env, path, { isAdmin, tg, getCfg, isOpen, getPrice, priceFor, checkPromo, robloxLookup, notifyTelegram });
+      if (wr) return wr;
 
       // ===== Public =====
       if (path === "/api/state" && m === "GET") {
