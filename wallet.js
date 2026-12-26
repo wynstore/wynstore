@@ -228,10 +228,13 @@ html body #hdr .nm{font-size:1.4rem;min-width:0;white-space:nowrap;overflow:hidd
   klik("by",function(){amt=+$("#wa").value;cara="";if(!(amt>=1&&amt<=100))return msg("Minimum RM1, maksimum RM100.");msg("");$("#mb").innerHTML="";$("#pd").classList.remove("hide")});
   klik("mq",function(){cara="qr";var q=(st.qr||[])[1];
    $("#mb").innerHTML=q?'<img src="'+esc(q.src)+'" alt="QR" style="width:100%">':'<div class="e">QR tidak tersedia.</div>'});
-  klik("ml",function(){cara="link";$("#mb").innerHTML=st.link?'<p><a href="'+esc(st.link)+'" target="_blank" rel="noopener"><b>Tekan untuk bayar '+rm(amt)+'</b></a></p>':'<div class="e">Link tidak tersedia.</div>'});
+  klik("ml",function(){cara="link";$("#mb").innerHTML='<p><a href="https://payment.tngdigital.com.my/sc/bDLoxknM96" target="_blank" rel="noopener"><b>Tekan untuk bayar '+rm(amt)+'</b></a></p>'});
   klik("pr",async function(){
    var f=$("#rf").files[0];if(!cara)return msg(T("Pilih cara bayaran.","Choose a payment method."));if(!f)return msg(T("Upload resit dulu.","Upload your receipt first."));
-   await w("topup",{amt:amt,method:cara,receipt:await shrink(f)});await load();lukis()});
+   await w("topup",{amt:amt,method:cara,receipt:await shrink(f)});await load();lukis();
+   var p=document.createElement("div");p.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:center;justify-content:center;padding:20px";
+   p.innerHTML='<div class="c cute">Terima Kasih kerana menggunakan WalletWyn . Admin akan memeriksa dan meluluskan Wallet anda 🥰<button>Okay</button></div>';
+   p.querySelector("button").onclick=function(){p.remove()};document.body.appendChild(p)});
  }
  function pasang(){
   if(isAdmin())return;
