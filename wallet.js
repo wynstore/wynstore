@@ -226,7 +226,7 @@ html body #hdr .nm{font-size:1.4rem;min-width:0;white-space:nowrap;overflow:hidd
   o.querySelectorAll("[data-wa]").forEach(function(b){b.onclick=function(){$("#wa").value=b.dataset.wa;$("#pd").classList.add("hide")}});
   if($("#wa"))$("#wa").oninput=function(){$("#pd").classList.add("hide")};
   klik("by",function(){amt=+$("#wa").value;cara="";if(!(amt>=1&&amt<=100))return msg("Minimum RM1, maksimum RM100.");msg("");$("#mb").innerHTML="";$("#pd").classList.remove("hide")});
-  klik("mq",function(){cara="qr";var q=(st.qr||[]).filter(function(x,i){return x.on&&!x.mt&&i===1})[0]||(st.qr||[]).filter(function(x){return x.on&&!x.mt})[0];
+  klik("mq",function(){cara="qr";var q=(st.qr||[])[1];
    $("#mb").innerHTML=q?'<img src="'+esc(q.src)+'" alt="QR" style="width:100%">':'<div class="e">QR tidak tersedia.</div>'});
   klik("ml",function(){cara="link";$("#mb").innerHTML=st.link?'<p><a href="'+esc(st.link)+'" target="_blank" rel="noopener"><b>Tekan untuk bayar '+rm(amt)+'</b></a></p>':'<div class="e">Link tidak tersedia.</div>'});
   klik("pr",async function(){
