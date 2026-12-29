@@ -1265,7 +1265,7 @@ step();
 })();
 /* ===== PATCH 18: website - customer tick QR, baru QR keluar ===== */
 (function(){
- var NM=["QR TOUCH N GO","QR DUITNOW","LINK DUITNOW"],SB=["TnG / Bank","TnG / Bank / Boost / Shopeepay","Terus ke TnG tanpa ss QR"],pilih=-1;
+ var NM=["QR TOUCH N GO","QR DUITNOW","LINK DUITNOW"],SB=["TnG / Bank","TnG / Bank / Boost / Shopeepay","Bayaran TouchNGo tanpa ss QR"],pilih=-1;
  var c=document.createElement("style");
  c.textContent="html body .qo{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-top:8px;border:2px solid #f5bfd1;border-radius:24px;background:#fff;font-weight:700;cursor:pointer}"
   +"html body .qo.on{border-color:#e8628f;background:#fde0ea}"
