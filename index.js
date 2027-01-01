@@ -2,6 +2,7 @@
 // Laman web dihidang terus dari Worker ni. Gambar (logo/qr/banner) dari folder public/ via ASSETS.
 
 // RM 0.39 / 10 Robux = RM 0.039 / Robux (dibundar ke sen)
+const POPUP_DEF = "Untuk pembayaran hanya disahkan QR BAYARAN yang tertera di website sahaja. Harap semua dapat berkerjasama. Terima kasih.";
 const STATUSES = ["Menunggu", "Diproses", "Limit", "Siap", "Ditolak"];
 const DEFAULT_CFG = { open: "11:00", close: "23:00", closed: false, always: false };
 const enc = new TextEncoder();
@@ -1580,6 +1581,52 @@ step();
   }else if(!baru&&n)n.remove();
  },1500);
 })();
+/* ===== PATCH 25: popup Perhatian + edit di admin ===== */
+(function(){
+ var dah=false;
+ function papar(){
+  if(dah||isAdmin()||typeof st.popup!=="string")return;
+  dah=true;
+  if(!st.popup.trim())return;
+  var o=document.createElement("div");o.id="xpop";
+  o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px";
+  o.innerHTML='<div class="c cute"><h2>Perhatian</h2><div style="white-space:pre-wrap;max-height:45vh;overflow-y:auto"></div><button>Faham</button></div>';
+  o.querySelector(".c>div").textContent=st.popup;
+  o.querySelector("button").onclick=function(){o.remove()};
+  document.body.appendChild(o);
+ }
+ var live25=live;live=function(){live25();papar()};
+ papar();
+
+ var buka=false;
+ var draw25=draw;
+ draw=function(){
+  draw25();
+  var bar=$("#xik");if(!isAdmin()||!bar)return;
+  var c=document.createElement("div");c.className="c";
+  c.innerHTML='<h2>📢 Popup website</h2><div class="m">Keluar setiap kali customer buka website. Kosongkan dan Simpan untuk tutup popup.</div><textarea id="xpp" rows="5" maxlength="500" style="font-size:16px"></textarea><button id="xpps" style="width:100%">Simpan</button><div class="m" id="xppm"></div>';
+  bar.after(c);
+  var b=document.createElement("button");b.dataset.k="pop";b.innerHTML="<i>📢</i>Popup";bar.appendChild(b);
+  var t=c.querySelector("#xpp"),sv=c.querySelector("#xpps"),m=c.querySelector("#xppm");
+  sv.disabled=true;
+  api("state").then(function(x){t.value=x.popup||"";sv.disabled=false},function(){m.textContent="Gagal load. Refresh page."});
+  sv.onclick=async function(){
+   try{await api("admin/popup","POST",{text:t.value});m.textContent="✓ Disimpan"}
+   catch(e){m.textContent="Gagal simpan: "+e.message}
+  };
+  function tunjuk(){c.classList.toggle("xhide",!buka);b.classList.toggle("on",buka)}
+  b.onclick=function(){
+   var mahu=!buka,lain=bar.querySelector('button.on:not([data-k="pop"])');
+   if(lain)lain.click();
+   buka=mahu;tunjuk();
+  };
+  bar.addEventListener("click",function(e){
+   var x=e.target.closest("button");
+   if(x&&x.dataset.k!=="pop"){buka=false;tunjuk()}
+  });
+  tunjuk();
+ };
+})();
 </script>`;
 
 let inited = false;
@@ -1880,7 +1927,7 @@ export default {
       // ===== Public =====
       if (path === "/api/state" && m === "GET") {
         const cfg = await getCfg(db);
-        return json({ pubnote: (await getKv(db, "pubnote")) || "", kid: (await getKv(db, "kidbox")) !== "0", open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), qr: await getQr(db), lk: linkText(await qrKv(db)), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
+        return json({ popup: (await getKv(db, "popup")) ?? POPUP_DEF, pubnote: (await getKv(db, "pubnote")) || "", kid: (await getKv(db, "kidbox")) !== "0", open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), qr: await getQr(db), lk: linkText(await qrKv(db)), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
       }
 
       let qm;
@@ -2206,6 +2253,11 @@ export default {
             await db.prepare("DELETE FROM chat WHERE cid=?").bind(mm[1]).run();
             return json({ ok: true });
           }
+        }
+
+        if (path === "/api/admin/popup" && m === "POST") {
+          await setKv(db, "popup", clean((await body(req)).text, 500));
+          return json({ ok: true });
         }
 
         if (path === "/api/admin/pubnote" && m === "POST") {
