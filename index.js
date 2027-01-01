@@ -180,11 +180,13 @@ step();
     +ln("Pembayaran",esc(o.pay||"-"))
     +'<div class="m" style="margin-top:4px">'+rm(o.total)+' • '+new Date(o.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur"})+(o.promo?' • '+esc(o.promo):"")+'</div>'
     +'<details data-r="'+o.id+'"><summary class="m">Lihat resit</summary><div></div></details>'
-    +'<div style="display:flex;gap:8px;margin-top:6px">'+bt(o,"Diproses")+bt(o,"Siap")+'</div>'
-    +'<div style="display:flex;gap:8px;margin-top:8px">'+bt(o,"Limit")+bt(o,"Ditolak")+'<button class="g" data-od="'+o.id+'">🗑 Padam</button></div></div>';
+    +'<div style="display:flex;gap:8px;margin-top:6px">'+bt(o,"Diproses")+bt(o,"Siap")+bt(o,"Limit")+'</div>'
+    +'<div style="display:flex;gap:8px;margin-top:8px">'+bt(o,"Ditolak")+'<button class="g" data-od="'+o.id+'" style="flex:1;padding:12px 4px">🗑 Padam</button><button class="g" data-oc="'+o.id+'" style="flex:1;padding:12px 4px">💬 Chat</button></div></div>';
   }).join("")||'<div class="m">Tiada order.</div>';
   document.querySelectorAll("[data-s]").forEach(function(b){b.onclick=function(){act("admin/order/"+b.dataset.o+"/status","POST",{status:b.dataset.s})}});
   document.querySelectorAll("[data-od]").forEach(function(b){b.onclick=function(){if(confirm("Padam order ni? Stok dipulangkan kecuali status Siap."))act("admin/order/"+b.dataset.od,"DELETE")}});
+  document.querySelectorAll("[data-oc]").forEach(function(b){b.onclick=function(){
+   var o=D.orders.filter(function(x){return x.id===b.dataset.oc})[0];if(o)window.bukaChat(o)}});
   document.querySelectorAll("details[data-r]").forEach(function(d){d.ontoggle=async function(){
    if(!d.open||d.dataset.l)return;d.dataset.l=1;
    try{var r=await fetch("/api/admin/receipt/"+d.dataset.r,{headers:{authorization:"Bearer "+tok()}});
@@ -896,11 +898,19 @@ step();
  }
  addEventListener("hashchange",boot);
  boot();
+ var apiC=api;
+ api=function(p,m,d){
+  var order=p==="order"&&m==="POST"&&d;
+  if(order)d.cid=myCid();
+  var r=apiC.apply(this,arguments);
+  if(order)r.then(function(){sv(ON,"1")},function(){});
+  return r;
+ };
 
  /* ---------- PANEL ADMIN: Spin Wheel + Chat Customer ---------- */
  var SPH='<div class="c" id="xspin"><h2>🎀 Spin Wheel</h2><div class="m">Limit spin sehari (semua orang kongsi, siapa cepat dia dapat). 0 = tutup spin.</div><input id="xsl" type="number" min="0" max="1000"><button class="g" id="xsu" style="width:100%">Unlimited : OFF</button><div class="m" style="margin-top:6px">Hadiah: satu baris satu hadiah, format <b>Nama | peluang</b> (peluang besar = senang keluar). Min 2, max 12.</div><textarea id="xsp" rows="7" style="font-size:16px"></textarea><button id="xss" style="width:100%;margin-top:4px">Simpan</button><div class="m" id="xsm" style="margin-top:6px"></div><div style="margin-top:12px"><b>Spin hari ni</b> <span class="m" id="xsc"></span></div><div id="xsr"></div><button class="g" id="xsx" style="margin-top:8px;padding:6px 14px">Reset spin hari ni</button></div>';
- var CHH='<div class="c" id="xchat"><h2>💬 Chat Customer</h2><div id="xcl" style="max-height:240px;overflow-y:auto"></div><div id="xth" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--ln)"><div class="m" id="xtn"></div><div id="xtm" style="max-height:280px;overflow-y:auto;padding:4px 0"></div><div class="r" style="margin-top:6px"><input id="xti" placeholder="Balas..." style="font-size:16px"><button id="xts">Hantar</button></div><div class="r" style="margin-top:6px"><button class="g" id="xtc">Tutup</button><button class="g" id="xtd">Padam chat</button></div></div></div>';
- var openCid="",nmap={},chT=0;
+ var CHH='<div class="c" id="xchat"><h2>💬 Chat Customer</h2><div id="xcl" style="max-height:240px;overflow-y:auto"></div><div id="xth" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--ln)"><div class="m" id="xtn"></div><div id="xtm" style="max-height:280px;overflow-y:auto;padding:4px 0"></div><div class="r" style="margin-top:6px"><input id="xti" placeholder="Balas..." style="font-size:16px"><button id="xts">Hantar</button></div><button id="xwa" style="width:100%;margin-top:6px">📲 Notify WhatsApp</button><div class="r" style="margin-top:6px"><button class="g" id="xtc">Tutup</button><button class="g" id="xtd">Padam chat</button></div></div></div>';
+ var openCid="",nmap={},wmap={},chT=0;
 
  async function loadSpin(){
   var R;try{R=await api("admin/spin")}catch(e){return}
@@ -914,7 +924,7 @@ step();
   var cl=$("#xcl");if(!cl)return;
   try{
    var L=await api("admin/chats");
-   L.forEach(function(x){nmap[x.cid]=x.name||"Customer"});
+   L.forEach(function(x){x.name=x.name||x.uname;wmap[x.cid]=x.uphone;nmap[x.cid]=x.name||"Customer"});
    cl.innerHTML=L.length?L.map(function(x){return '<div class="row" data-cid="'+x.cid+'" style="cursor:pointer"><b>'+esc(x.name||"Customer")+'</b> '+(x.who==="c"?'<span class="b" style="background:#ffd6d6">🔴 tunggu balas</span>':"")+'<div class="m">'+esc(String(x.text).slice(0,60))+' • '+tmx(x.ts)+'</div></div>'}).join(""):'<div class="m">Tiada chat.</div>';
    cl.querySelectorAll("[data-cid]").forEach(function(r){r.onclick=function(){openCid=r.dataset.cid;$("#xth").style.display="block";$("#xtn").textContent="Chat dengan : "+(nmap[openCid]||"Customer");$("#xtm").dataset.d="";loadTh()}});
   }catch(e){}
@@ -950,6 +960,14 @@ step();
    try{await api("admin/chat/"+openCid,"POST",{text:t});i.value="";await loadTh();pollChats()}catch(e){alert(e.message)}
    $("#xts").disabled=false;
   };
+  $("#xwa").onclick=function(){
+   var n=String(wmap[openCid]||"").replace(/\D/g,"");
+   if(!n){alert("No phone customer ni tak ada (dia belum buat order).");return}
+   if(n.charAt(0)==="0")n="6"+n;else if(n.charAt(0)==="1")n="60"+n;
+   var a=document.querySelectorAll("#xtm .xb.ad"),last=a.length?a[a.length-1].firstChild.textContent:"";
+   var t="Chat daripada WynStore 🎀\n\n"+(last?last+"\n\n":"")+"Balas di website: "+location.origin;
+   location.href="https://wa.me/"+n+"?text="+encodeURIComponent(t);
+  };
   $("#xti").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();$("#xts").click()}};
   $("#xtc").onclick=function(){openCid="";$("#xth").style.display="none"};
   $("#xtd").onclick=async function(){
@@ -957,6 +975,18 @@ step();
    try{await api("admin/chat/"+openCid,"DELETE");openCid="";$("#xth").style.display="none";pollChats()}catch(e){alert(e.message)}
   };
  }
+ window.bukaChat=function(o){
+  if(!o.cid){
+   if(confirm("Order lama ni belum ada chat website. Buka WhatsApp customer?")){
+    var n=String(o.phone).replace(/\D/g,"");if(n.charAt(0)==="0")n="6"+n;else if(n.charAt(0)==="1")n="60"+n;
+    location.href="https://wa.me/"+n}
+   return}
+  var t=document.querySelector('#xik [data-k="ch"]');if(!t||!$("#xtm"))return;
+  if(!t.classList.contains("on"))t.click();
+  openCid=o.cid;wmap[o.cid]=o.phone;$("#xth").style.display="block";$("#xtn").textContent="Chat dengan : "+o.username;
+  $("#xtm").innerHTML="";$("#xtm").dataset.d="";loadTh();
+  $("#xchat").scrollIntoView({behavior:"smooth",block:"start"});
+ };
  var draw0=draw;
  draw=function(){
   draw0();
@@ -1513,6 +1543,7 @@ async function init(db) {
   try { await db.prepare("ALTER TABLE spins ADD COLUMN order_ref TEXT").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE spins ADD COLUMN done INTEGER DEFAULT 0").run(); } catch (e) {}
   try { await db.prepare("ALTER TABLE orders ADD COLUMN pay TEXT DEFAULT ''").run(); } catch (e) {}
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN cid TEXT DEFAULT ''").run(); } catch (e) {}
   await db.prepare("DROP INDEX IF EXISTS spins_day_u").run();
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS spins_ref ON spins(order_ref)").run();
   inited = true;
@@ -1954,6 +1985,9 @@ export default {
           throw e;
         }
 
+        const cid = String(b.cid || "");
+        if (CID_RE.test(cid)) await db.prepare("UPDATE orders SET cid=? WHERE id=?").bind(cid, id).run();
+
         // Hantar notification ke Telegram
         await notifyTelegram(env, { username, phone, robux, total, code, avatar, pay });
 
@@ -2040,7 +2074,7 @@ export default {
           const [cfg, stock, promos, orders, reviews, sales, noteRow] = await Promise.all([
             getCfg(db), getStock(db),
             db.prepare("SELECT code, discount, expires, shown FROM promos ORDER BY code").all(),
-            db.prepare("SELECT id, username, phone, robux, total, promo, status, ts, pay FROM orders WHERE robux > 0 ORDER BY ts DESC LIMIT 100").all(),
+            db.prepare("SELECT id, username, phone, robux, total, promo, status, ts, pay, cid FROM orders WHERE robux > 0 ORDER BY ts DESC LIMIT 100").all(),
             db.prepare("SELECT id, stars, text, name, ts, (photo IS NOT NULL AND photo != '') AS hasPhoto FROM reviews ORDER BY ts DESC LIMIT 50").all(),
             db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE robux > 0 AND status='Siap' AND COALESCE(renewed,0)=0").first(),
             db.prepare("SELECT v FROM kv WHERE k='note'").first(),
@@ -2088,7 +2122,7 @@ export default {
         // ----- Chat (admin) -----
         if (path === "/api/admin/chats" && m === "GET") {
           const r = await db.prepare(
-            "SELECT c.cid, c.who, c.text, c.ts, (SELECT name FROM chat n WHERE n.cid=c.cid AND n.who='c' AND n.name != '' ORDER BY n.id DESC LIMIT 1) AS name " +
+            "SELECT c.cid, c.who, c.text, c.ts, (SELECT name FROM chat n WHERE n.cid=c.cid AND n.who='c' AND n.name != '' ORDER BY n.id DESC LIMIT 1) AS name, (SELECT username FROM orders o WHERE o.cid=c.cid ORDER BY o.ts DESC LIMIT 1) AS uname, (SELECT phone FROM orders o WHERE o.cid=c.cid ORDER BY o.ts DESC LIMIT 1) AS uphone " +
             "FROM chat c WHERE c.id IN (SELECT MAX(id) FROM chat GROUP BY cid) ORDER BY c.id DESC LIMIT 50"
           ).all();
           return json(r.results);
