@@ -454,7 +454,7 @@ step();
   "Masukkan kod promo":"Enter a promo code",
   "Tekan gambar untuk besarkan":"Tap image to enlarge",
   "Tick satu untuk paparkan QR":"Tick one to show the QR",
-  "Terus ke TnG tanpa ss QR":"Opens TnG directly, no QR screenshot needed",
+  "Bayaran TouchNGo tanpa ss QR":"Pay with TouchNGo, no QR screenshot needed",
   "Sila pilih pembayaran QR dahulu.":"Please choose a QR payment first.",
   "Wajib upload resit untuk elak penipuan.":"Receipt upload is required to prevent fraud.",
   "Maaf, kedai sedang tutup.":"Sorry, the store is currently closed.",
@@ -1171,20 +1171,29 @@ step();
  function mkQr(){
   var c=document.createElement("div");c.className="c";
   c.innerHTML='<h2>💳 QR Payment</h2><div id="xqr"><div class="m">Tekan gambar QR untuk paparkan atau sorok di website.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;text-align:center">'
-   +(D.qr||[]).map(function(q,i){return '<div><img data-qt="'+(i+1)+'" src="'+q.src+'" alt="QR '+(i+1)+'" style="cursor:pointer;width:100%;border:4px solid '+(q.on?"#e8628f":"transparent")+';opacity:'+(q.on?1:.35)+'"><div class="m">'+["Touch \'n Go","DuitNow"][i]+'</div><b>'+(q.on?"✓ Dipaparkan":"Disorok")+'</b><button class="g" data-qu="'+(i+1)+'" style="width:100%;margin-top:6px;padding:6px">Tukar gambar</button><button class="'+(q.mt?"":"g")+'" data-qm="'+(i+1)+'" style="width:100%;margin-top:6px;padding:6px">Maintenance : '+(q.mt?"ON":"OFF")+'</button><input type="file" accept="image/*" data-qf="'+(i+1)+'" style="display:none"></div>'}).join("")
-   +'</div></div>';
+   +(D.qr||[]).map(function(q){return '<div>'+(q.src?'<img data-qt="'+q.n+'" src="'+q.src+'" alt="QR '+q.n+'" style="cursor:pointer;width:100%;border:4px solid '+(q.on?"#e8628f":"transparent")+';opacity:'+(q.on?1:.35)+'">':'<div class="m">Belum ada gambar</div>')+'<b>'+(q.on?"✓ Dipaparkan":"Disorok")+'</b><input data-nm="'+q.n+'" value="'+esc(q.name)+'" maxlength="40" placeholder="Nama" style="font-size:16px"><input data-sb="'+q.n+'" value="'+esc(q.sub)+'" maxlength="80" placeholder="Ayat bawah" style="font-size:16px"><button data-qs="'+q.n+'" style="width:100%;padding:6px">Simpan nama</button><button class="g" data-qu="'+q.n+'" style="width:100%;margin-top:6px;padding:6px">Tukar gambar</button><button class="'+(q.mt?"":"g")+'" data-qm="'+q.n+'" style="width:100%;margin-top:6px;padding:6px">Maintenance : '+(q.mt?"ON":"OFF")+'</button>'+(q.n>2?'<button class="g" data-qd="'+q.n+'" style="width:100%;margin-top:6px;padding:6px">🗑 Padam</button>':"")+'<input type="file" accept="image/*" data-qf="'+q.n+'" style="display:none"></div>'}).join("")
+   +'</div><button id="xqa" style="width:100%;margin-top:12px">➕ Tambah QR Payment</button></div>';
   app.appendChild(c);
   var lw=document.createElement("div");lw.style.marginTop="14px";
   lw.innerHTML='<b>🔗 LINK DUITNOW</b><div class="m">Paste link bayaran. Kosongkan untuk sorok pilihan ni.</div><input id="xlk" type="url" placeholder="https://..."><button style="width:100%">Simpan link</button>';
   c.querySelector("#xqr").appendChild(lw);
   lw.querySelector("input").value=D.link||"";
   lw.querySelector("button").onclick=function(){act("admin/link","POST",{link:lw.querySelector("input").value})};
-  c.querySelectorAll("[data-qt]").forEach(function(e){e.onclick=function(){var n=+e.dataset.qt;act("admin/qr","POST",{n:n,on:!D.qr[n-1].on})}});
-  c.querySelectorAll("[data-qm]").forEach(function(b){b.onclick=function(){var n=+b.dataset.qm;act("admin/qr","POST",{n:n,mt:!D.qr[n-1].mt})}});
+  var lk=D.lk||{},lt=document.createElement("div");
+  lt.innerHTML='<input placeholder="Nama" maxlength="40" style="font-size:16px"><input placeholder="Ayat bawah" maxlength="80" style="font-size:16px"><button style="width:100%">Simpan nama &amp; ayat</button>';
+  var li=lt.querySelectorAll("input");li[0].value=lk.name||"";li[1].value=lk.sub||"";
+  lt.querySelector("button").onclick=function(){act("admin/qr","POST",{n:0,name:li[0].value,sub:li[1].value})};
+  lw.appendChild(lt);
+  var cari=function(n){return D.qr.filter(function(q){return q.n===n})[0]};
+  c.querySelector("#xqa").onclick=function(){act("admin/qr","POST",{add:true})};
+  c.querySelectorAll("[data-qs]").forEach(function(b){b.onclick=function(){var n=+b.dataset.qs;act("admin/qr","POST",{n:n,name:c.querySelector('[data-nm="'+n+'"]').value,sub:c.querySelector('[data-sb="'+n+'"]').value})}});
+  c.querySelectorAll("[data-qd]").forEach(function(b){b.onclick=function(){if(confirm("Padam QR ni?"))act("admin/qr","POST",{n:+b.dataset.qd,del:true})}});
+  c.querySelectorAll("[data-qt]").forEach(function(e){e.onclick=function(){var n=+e.dataset.qt;act("admin/qr","POST",{n:n,on:!cari(n).on})}});
+  c.querySelectorAll("[data-qm]").forEach(function(b){b.onclick=function(){var n=+b.dataset.qm;act("admin/qr","POST",{n:n,mt:!cari(n).mt})}});
   c.querySelectorAll("[data-qu]").forEach(function(b){b.onclick=function(){c.querySelector('[data-qf="'+b.dataset.qu+'"]').click()}});
   c.querySelectorAll("[data-qf]").forEach(function(f){f.onchange=async function(){
    if(!f.files[0]||!confirm("Tukar QR ni? Pastikan ini QR anda sendiri."))return;
-   try{await act("admin/qr","POST",{n:+f.dataset.qf,photo:await shrink(f.files[0],900,.9)})}catch(e){alert("Gagal upload gambar.")}
+   try{await act("admin/qr","POST",{n:+f.dataset.qf,photo:await shrink(f.files[0],900,.9),on:true})}catch(e){alert("Gagal upload gambar.")}
   }});
  }
  var ks="";
@@ -1265,7 +1274,7 @@ step();
 })();
 /* ===== PATCH 18: website - customer tick QR, baru QR keluar ===== */
 (function(){
- var NM=["QR TOUCH N GO","QR DUITNOW","LINK DUITNOW"],SB=["TnG / Bank","TnG / Bank / Boost / Shopeepay","Bayaran TouchNGo tanpa ss QR"],pilih=-1;
+ var pilih=-1; /* -1 = belum pilih, 0 = link, 1.. = nombor QR */
  var c=document.createElement("style");
  c.textContent="html body .qo{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-top:8px;border:2px solid #f5bfd1;border-radius:24px;background:#fff;font-weight:700;cursor:pointer}"
   +"html body .qo.on{border-color:#e8628f;background:#fde0ea}"
@@ -1273,26 +1282,28 @@ step();
  document.head.appendChild(c);
  function pakai(){
   var L=$("#qrl");if(!L||!st.qr||isAdmin())return;
-  var sig=JSON.stringify(st.qr)+pilih+(st.link||"")+($("#tot")||{}).textContent;
-  if(pilih===2&&!st.link)pilih=-1;
+  var lk=st.lk||{};
+  var cari=function(){return st.qr.filter(function(q){return q.n===pilih})[0]};
+  if(pilih===0&&!st.link)pilih=-1;
+  if(pilih>0&&(!cari()||!cari().on||cari().mt))pilih=-1;
+  var sig=JSON.stringify(st.qr)+JSON.stringify(lk)+pilih+(st.link||"")+($("#tot")||{}).textContent;
   if(L.dataset.s===sig)return;L.dataset.s=sig;
-  if(pilih>=0&&pilih<2&&(!st.qr[pilih].on||st.qr[pilih].mt))pilih=-1;
   L.innerHTML="";
-  st.qr.concat(st.link?[{on:true}]:[]).forEach(function(q,i){
+  st.qr.concat(st.link?[{n:0,on:true,name:lk.name,sub:lk.sub}]:[]).forEach(function(q){
    if(!q.on)return;
-   var l=document.createElement("label");l.className="qo"+(pilih===i?" on":"");
-   l.innerHTML='<input type="checkbox"'+(pilih===i?" checked":"")+(q.mt?" disabled":"")+'><span>'+NM[i]+'<br><span class="m">'+SB[i]+'</span></span>'+(q.mt?'<span class="m">🛠️ Maintenance</span>':"");
-   l.querySelector("input").onchange=function(){pilih=this.checked?i:-1;pakai()};
+   var l=document.createElement("label");l.className="qo"+(pilih===q.n?" on":"");
+   l.innerHTML='<input type="checkbox"'+(pilih===q.n?" checked":"")+(q.mt?" disabled":"")+'><span>'+esc(q.name)+'<br><span class="m">'+esc(q.sub)+'</span></span>'+(q.mt?'<span class="m">🛠️ Maintenance</span>':"");
+   l.querySelector("input").onchange=function(){pilih=this.checked?q.n:-1;pakai()};
    L.appendChild(l);
   });
-  if(pilih===2){
+  if(pilih===0){
    var a=document.createElement("a");a.href=st.link;a.target="_blank";a.rel="noopener";
    a.textContent="Tekan untuk bayar ("+$("#tot").textContent+")";
    a.style.cssText="display:block;margin-top:12px;padding:14px;border-radius:99px;background:#e8628f;color:#fff;font-weight:800;text-align:center;text-decoration:none";
    L.appendChild(a);
   }
-  var im=L.parentNode.querySelector("img[data-z]"),q=st.qr[pilih];
-  if(q){im.src=q.src;im.dataset.z=q.src;im.alt=NM[pilih]}
+  var im=L.parentNode.querySelector("img[data-z]"),q=cari();
+  if(q){im.src=q.src;im.dataset.z=q.src;im.alt=q.name}
   im.style.display=q?"block":"none";$("#qrh").style.display=q?"":"none";
   if(!st.link&&!st.qr.some(function(x){return x.on&&!x.mt}))L.innerHTML+='<div class="e">QR tidak tersedia buat masa ini. Jangan buat bayaran dulu.</div>';
  }
@@ -1542,12 +1553,28 @@ const setKv = (db, k, v) => db.prepare("INSERT OR REPLACE INTO kv (k,v) VALUES (
 // link TNG default, boleh tukar / kosongkan di admin
 const TNG_LINK = "https://payment.tngdigital.com.my/sc/bDLoxknM96";
 const QR_FILES = ["/qr-tng.jpg", "/qr-duitnow.jpg"];
-async function getQr(db) {
-  return Promise.all(QR_FILES.map(async (file, i) => {
-    const n = i + 1, v = await getKv(db, "q5v" + n), on = await getKv(db, "q5on" + n);
-    return { on: on !== "0", mt: (await getKv(db, "q5mt" + n)) === "1", src: v ? `/api/qr/${n}?v=${v}` : file };
-  }));
+const QR_NAMES = ["QR TOUCH N GO", "QR DUITNOW"];
+const QR_SUBS = ["TnG / Bank", "TnG / Bank / Boost / Shopeepay"];
+const QR_MAX = 10;
+const LINK_NAME = "LINK DUITNOW", LINK_SUB = "Bayaran TouchNGo tanpa ss QR";
+// semua tetapan QR (kecuali gambar) dibaca sekali gus
+async function qrKv(db) {
+  const r = await db.prepare("SELECT k, v FROM kv WHERE (k LIKE 'q5%' AND k NOT LIKE 'q5img%') OR k IN ('qrnum','lkname','lksub')").all();
+  return Object.fromEntries(r.results.map((x) => [x.k, x.v]));
 }
+const qrCount = (k) => Math.min(QR_MAX, Math.max(2, +k.qrnum || 2));
+const linkText = (k) => ({ name: k.lkname || LINK_NAME, sub: k.lksub ?? LINK_SUB });
+function qrList(k) {
+  const out = [];
+  for (let n = 1; n <= qrCount(k); n++) {
+    if (k["q5del" + n] === "1") continue;
+    const v = k["q5v" + n], src = v ? `/api/qr/${n}?v=${v}` : QR_FILES[n - 1] || "";
+    out.push({ n, name: k["q5name" + n] || QR_NAMES[n - 1] || "QR BARU", sub: k["q5sub" + n] ?? QR_SUBS[n - 1] ?? "",
+      on: !!src && k["q5on" + n] !== "0", mt: k["q5mt" + n] === "1", src });
+  }
+  return out;
+}
+const getQr = async (db) => qrList(await qrKv(db));
 const priceFor = (n, pr) => Math.round(n * pr * 100 + 1e-7) / 100;
 const getPrice = async (db) => { const r = await db.prepare("SELECT v FROM kv WHERE k='price'").first(); const p = r ? +r.v : 0.039; return p > 0 ? p : 0.039; };
 
@@ -1759,11 +1786,11 @@ export default {
       // ===== Public =====
       if (path === "/api/state" && m === "GET") {
         const cfg = await getCfg(db);
-        return json({ pubnote: (await getKv(db, "pubnote")) || "", kid: (await getKv(db, "kidbox")) !== "0", open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), qr: await getQr(db), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
+        return json({ pubnote: (await getKv(db, "pubnote")) || "", kid: (await getKv(db, "kidbox")) !== "0", open: isOpen(cfg), openTime: cfg.open, closeTime: cfg.close, always: !!cfg.always, stock: await getStock(db), price: await getPrice(db), qr: await getQr(db), lk: linkText(await qrKv(db)), link: (await getKv(db, "tnglink")) ?? TNG_LINK });
       }
 
       let qm;
-      if ((qm = path.match(/^\/api\/qr\/([1-2])$/)) && m === "GET") {
+      if ((qm = path.match(/^\/api\/qr\/(\d{1,2})$/)) && m === "GET") {
         const img = await getKv(db, "q5img" + qm[1]);
         return img ? dataUrlResponse(img, "public, max-age=86400") : fail("Tak jumpa", 404);
       }
@@ -1891,7 +1918,8 @@ export default {
         const b = await body(req);
         let username = clean(b.username, 40).replace(/^@/, ""); const phone = clean(b.phone, 20);
         const robux = Math.floor(+b.robux);
-        const pay = ["QR TOUCH N GO", "QR DUITNOW", "LINK DUITNOW"][b.pay] || "";
+        const qk = await qrKv(db);
+        const pay = b.pay === 0 ? linkText(qk).name : (qrList(qk).find((q) => q.n === b.pay && q.on && !q.mt) || {}).name || "";
         const receipt = String(b.receipt || "");
         if (!username || !phone) return fail("Sila lengkapkan maklumat.");
         if (!(Number.isInteger(+b.robux) && robux >= 10 && robux <= 1000000)) return fail("Minimum 10 Robux.");
@@ -2017,7 +2045,7 @@ export default {
             db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS rm, COALESCE(SUM(robux),0) AS rb FROM orders WHERE robux > 0 AND status='Siap' AND COALESCE(renewed,0)=0").first(),
             db.prepare("SELECT v FROM kv WHERE k='note'").first(),
           ]);
-          return json({ config: cfg, stock, price: await getPrice(db), promos: promos.results, orders: orders.results, qr: await getQr(db), link: (await getKv(db, "tnglink")) ?? TNG_LINK, reviews: reviews.results, sales, note: noteRow ? noteRow.v : "" });
+          return json({ config: cfg, stock, price: await getPrice(db), promos: promos.results, orders: orders.results, qr: await getQr(db), lk: linkText(await qrKv(db)), link: (await getKv(db, "tnglink")) ?? TNG_LINK, reviews: reviews.results, sales, note: noteRow ? noteRow.v : "" });
         }
 
         // ----- Spin Wheel (admin) -----
@@ -2102,7 +2130,30 @@ export default {
 
         if (path === "/api/admin/qr" && m === "POST") {
           const b = await body(req);
-          if (![1, 2].includes(b.n)) return fail("QR tak sah");
+          const k = await qrKv(db);
+          if (b.add) {
+            let n = 3;
+            while (n <= qrCount(k) && k["q5del" + n] !== "1") n++;
+            if (n > QR_MAX) return fail("Maksimum " + QR_MAX + " QR.");
+            // buang data lama slot ni, mula dalam keadaan disorok
+            await db.prepare("DELETE FROM kv WHERE k IN (?,?,?,?,?,?)").bind(...["q5img", "q5v", "q5name", "q5sub", "q5mt", "q5del"].map((x) => x + n)).run();
+            await setKv(db, "q5on" + n, "0");
+            if (n > qrCount(k)) await setKv(db, "qrnum", n);
+            return json({ ok: true });
+          }
+          if (b.n === 0) {
+            await setKv(db, "lkname", clean(b.name, 40));
+            await setKv(db, "lksub", clean(b.sub, 80));
+            return json({ ok: true });
+          }
+          if (!qrList(k).some((q) => q.n === b.n)) return fail("QR tak sah");
+          if (b.del) {
+            if (b.n < 3) return fail("QR asal tak boleh dipadam, sorok sahaja.");
+            await setKv(db, "q5del" + b.n, "1");
+            return json({ ok: true });
+          }
+          if (b.name !== undefined) await setKv(db, "q5name" + b.n, clean(b.name, 40));
+          if (b.sub !== undefined) await setKv(db, "q5sub" + b.n, clean(b.sub, 80));
           if (b.photo !== undefined) {
             const photo = String(b.photo);
             if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 600000) return fail("Gambar tak sah / terlalu besar.");
