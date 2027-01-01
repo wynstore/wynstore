@@ -1517,6 +1517,69 @@ step();
  };
  if(isAdmin()&&$("#ords"))draw();
 })();
+/* ===== PATCH 24: popup chat terus dari order + noti ===== */
+(function(){
+ var s=document.createElement("style");
+ s.textContent="html body .pc{position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px}"
+  +"html body .pc>.c{width:100%;max-width:420px;height:min(460px,65vh);display:flex;flex-direction:column;gap:8px;margin:0}"
+  +"html body .pc .pm{flex:1;min-height:0;overflow-y:auto}"
+  +"html body #xnoti{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 76px);max-width:460px;margin:auto;z-index:80}";
+ document.head.appendChild(s);
+
+ /* ADMIN: popup chat */
+ var bukaLama=window.bukaChat;
+ window.bukaChat=function(o){
+  if(!o.cid)return bukaLama(o); /* order tanpa chat website: tawar WhatsApp */
+  var cid=o.cid,w=document.createElement("div");w.className="pc";
+  w.innerHTML='<div class="c"><div class="r"><b>💬 '+esc(o.username)+' • '+esc(o.id.toUpperCase())+'</b><button class="g px">✕</button></div><div class="pm"></div><div class="e pe"></div><div class="r"><input class="pi" placeholder="Balas..." maxlength="500" style="font-size:16px"><button class="ps">Hantar</button></div></div>';
+  document.body.appendChild(w);
+  var q=function(k){return w.querySelector(k)},el=q(".pm"),lama="",t;
+  function tutup(){clearInterval(t);removeEventListener("hashchange",tutup);w.remove();tanda()}
+  async function muat(){
+   try{
+    var L=await api("admin/chat/"+cid);
+    var h=L.map(function(x){return '<div class="xb '+(x.who==="c"?"cu":"ad")+'">'+esc(x.text)+'<div class="m" style="font-size:.7rem">'+new Date(x.ts).toLocaleString("ms-MY",{timeZone:"Asia/Kuala_Lumpur",dateStyle:"short",timeStyle:"short"})+'</div></div>'}).join("")||'<div class="m">Belum ada mesej. Taip dekat bawah.</div>';
+    if(h!==lama){lama=h;el.innerHTML=h;el.scrollTop=el.scrollHeight}
+   }catch(e){q(".pe").textContent=e.message}
+  }
+  async function hantar(){
+   var i=q(".pi"),v=i.value.trim();if(!v||q(".ps").disabled)return;
+   q(".ps").disabled=true;q(".pe").textContent="";
+   try{await api("admin/chat/"+cid,"POST",{text:v});i.value="";await muat()}
+   catch(e){q(".pe").textContent=e.message}
+   q(".ps").disabled=false;
+  }
+  q(".px").onclick=tutup;q(".ps").onclick=hantar;
+  q(".pi").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();hantar()}};
+  addEventListener("hashchange",tutup);
+  muat();t=setInterval(muat,4000);
+ };
+
+ /* ADMIN: titik merah pada butang Chat kalau customer tunggu balas */
+ async function tanda(){
+  if(!isAdmin()||!$("#ords"))return;
+  try{
+   var L=await api("admin/chats"),tunggu={};
+   L.forEach(function(x){if(x.who==="c")tunggu[x.cid]=1});
+   document.querySelectorAll("[data-oc]").forEach(function(b){
+    var o=D.orders.filter(function(x){return x.id===b.dataset.oc})[0];
+    b.textContent=o&&tunggu[o.cid]?"🔴 Chat":"💬 Chat";
+   });
+  }catch(e){}
+ }
+ var ords24=ords;ords=function(){ords24();tanda()};
+ setInterval(tanda,8000);
+
+ /* CUSTOMER: banner noti bila admin hantar mesej */
+ setInterval(function(){
+  var btn=$("#cbtn"),n=$("#xnoti"),baru=!isAdmin()&&btn&&btn.classList.contains("nw");
+  if(baru&&!n){
+   n=document.createElement("button");n.id="xnoti";n.textContent="💬 Admin hantar mesej. Tekan untuk baca 🎀";
+   n.onclick=function(){n.remove();btn.click()};
+   document.body.appendChild(n);
+  }else if(!baru&&n)n.remove();
+ },1500);
+})();
 </script>`;
 
 let inited = false;
